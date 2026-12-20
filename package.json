@@ -1,7 +1,7 @@
 {
   "name": "duostra",
   "productName": "Duostra",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Unified Twitch + YouTube streaming dashboard with OBS integration",
   "type": "module",
   "main": "electron/main.js",
