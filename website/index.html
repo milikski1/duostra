@@ -8,7 +8,7 @@
 <meta property="og:title" content="Duostra: Twitch + YouTube chat in one window" />
 <meta property="og:description" content="Keep up with two chats while you play. Free and open source for Windows." />
 <meta name="theme-color" content="#0b0b0f" />
-<link rel="icon" href="favicon.svg" />
+<link rel="icon" type="image/png" href="favicon.png" />
 <style>
   :root { --tw:#9146ff; --yt:#ff0033; --bg:#0b0b0f; --ink:#ececf3; --mute:#b4b4c6; --dim:#9090a6; --line:rgba(255,255,255,.09); --focus:#c4b5fd; }
   * { box-sizing: border-box; margin: 0; }
@@ -33,7 +33,7 @@
   nav { position: sticky; top: 0; z-index: 30; backdrop-filter: blur(14px); background: rgba(11,11,15,.78); border-bottom: 1px solid var(--line); }
   nav .wrap { display: flex; align-items: center; gap: 18px; height: 64px; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; text-decoration: none; }
-  .logo img { width: 32px; height: 32px; border-radius: 9px; }
+  .logo img { width: 32px; height: 32px; }
   .menu { display: flex; gap: 22px; margin-left: auto; align-items: center; }
   .menu a { color: var(--mute); text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 2px; }
   .menu a:hover { color: #fff; }
@@ -164,7 +164,7 @@
 
 <nav aria-label="Main">
   <div class="wrap">
-    <a href="#" class="logo"><img src="favicon.svg" alt="" />Duostra</a>
+    <a href="#" class="logo"><img src="favicon.png" alt="" />Duostra</a>
     <button class="ctl burger" id="burger" aria-expanded="false" aria-controls="menu">☰ Menu</button>
     <div class="menu" id="menu">
       <a href="#features">Features</a>

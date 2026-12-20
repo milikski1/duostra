@@ -40,7 +40,7 @@ export async function startServer({ dataDir, secretBox = null, port = Number(pro
   const app = Fastify({ bodyLimit: 256 * 1024 });
   const hosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
   const origins = new Set([...hosts].map(h => `http://${h}`));
-  const isPublic = url => url.startsWith('/assets/') || url.startsWith('/overlay') || url.startsWith('/pair') || url.startsWith('/api/overlay') || /^\/auth\/\w+\/callback/.test(url) || url === '/favicon.svg';
+  const isPublic = url => url.startsWith('/assets/') || url.startsWith('/overlay') || url.startsWith('/pair') || url.startsWith('/api/overlay') || /^\/auth\/\w+\/callback/.test(url) || url === '/favicon.png';
   const authed = req => auth.check(parseCookies(req.headers.cookie).sf_session);
 
   // ---- Local security: DNS-rebinding (Host), CSRF (Origin), session cookie ----

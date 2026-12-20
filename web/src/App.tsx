@@ -50,7 +50,7 @@ function Shell({ route }: { route: Route }) {
     <div className="bg-mesh flex h-full">
       <nav className={`flex shrink-0 flex-col border-r border-white/[0.05] bg-ink-900/70 backdrop-blur ${small ? 'w-[68px]' : 'w-[220px]'} transition-all max-md:w-[68px]`}>
         <div className="flex items-center gap-3 px-4 py-5">
-          <img src="/favicon.svg" className="h-9 w-9 rounded-xl shadow-lg shadow-violet-900/40" alt="" />
+          <img src="/favicon.png" className="h-9 w-9" alt="" />
           {!small && <div className="max-md:hidden"><div className="font-bold tracking-tight">Duostra</div><div className="text-[10px] uppercase tracking-widest text-ink-500">Twitch × YouTube</div></div>}
         </div>
         <ul className="flex-1 space-y-1 px-3">
@@ -171,7 +171,7 @@ function Popout() {
       <div className="group/pop flex h-full flex-col overflow-hidden rounded-[22px] border border-white/15 shadow-2xl backdrop-blur-xl"
         style={{ background: `linear-gradient(160deg, rgba(145,70,255,${alpha * 0.25}), rgba(11,11,15,${alpha}) 40%, rgba(255,0,51,${alpha * 0.18}))` }}>
         <header className="flex items-center gap-2 px-3 py-2 text-xs tabular-nums" style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
-          <img src="/favicon.svg" className="h-4 w-4 rounded" alt="" />
+          <img src="/favicon.png" className="h-4 w-4" alt="" />
           <span className="flex items-center gap-1"><PlatformIcon p="twitch" className="w-3.5 h-3.5" />{st.twitch.live ? fmtNum(st.twitch.viewers) : '—'}</span>
           <span className="flex items-center gap-1"><PlatformIcon p="youtube" className="w-3.5 h-3.5" />{st.youtube.live ? fmtNum(st.youtube.viewers) : '—'}</span>
           <span className="flex items-center gap-1 font-semibold"><Icon name="eye" className="w-3.5 h-3.5" />{fmtNum(st.combinedViewers)}</span>
@@ -201,7 +201,7 @@ function AlertLayer({ dock }: { dock?: boolean }) {
       setTimeout(() => setList(l => l.filter(x => x.id !== e.id)), s.alerts.duration * 1000);
       if (!dock || localStorage.getItem('sf_dock_sound') === '1') play(s.alerts.sound, s.alerts.volume);
       if (!dock && s.alerts.desktop && 'Notification' in window && Notification.permission === 'granted' && document.hidden)
-        new Notification(`${e.simulated ? '[TEST] ' : ''}${e.user}`, { body: e.details, silent: true, icon: '/favicon.svg' });
+        new Notification(`${e.simulated ? '[TEST] ' : ''}${e.user}`, { body: e.details, silent: true, icon: '/favicon.png' });
     } else if (type === 'chat' && !dock) {
       const m = data as Msg;
       if (s.highlights.sound && m.hl?.some(h => h !== 'mod')) play('pop', s.alerts.volume * 0.6);

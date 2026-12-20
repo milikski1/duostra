@@ -15,7 +15,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <div className="bg-mesh grid min-h-full place-items-center p-6">
       <div className="w-full max-w-xl animate-in">
         <div className="mb-8 text-center">
-          <img src="/favicon.svg" className="mx-auto mb-5 h-16 w-16 rounded-2xl shadow-2xl shadow-violet-900/40" alt="" />
+          <img src="/favicon.png" className="mx-auto mb-5 h-16 w-16" alt="" />
           <h1 className="text-3xl font-bold tracking-tight">Welcome to <span className="bg-gradient-to-r from-violet-400 to-rose-400 bg-clip-text text-transparent">Duostra</span></h1>
           <p className="mt-2 text-ink-300">Connect your streaming accounts to get started.</p>
         </div>
