@@ -12,6 +12,14 @@ export const DEFAULTS = {
   history: { enabled: false, retentionDays: 30 },
   obs: { url: 'ws://127.0.0.1:4455', autoConnect: false },
   overlay: { chatStyle: 'box', boxOpacity: 0.55, boxTitle: 'Live chat', showChat: true, showAlerts: true, showViewers: false, selectedOnly: false, font: 'Segoe UI', fontSize: 22, animation: 'slide', duration: 30, showNames: true, showBadges: true, customCss: '' },
+  // Per-widget overlay options (each widget is its own OBS browser source: overlay.html?key=…&w=<id>).
+  widgets: {
+    goal: { type: 'follow', target: 50, title: 'Follower goal' },
+    webcam: { name: '', radius: 24, thickness: 6, glow: true },
+    lowerthird: { title: '', subtitle: '' },
+    socials: { items: '', seconds: 6 },
+    scenes: { starting: 'Starting soon', brb: 'Be right back', ending: 'Thanks for watching!', subtitle: '', countdown: 5, showChat: true }
+  },
   youtube: { minPollMs: 8000 },
   reconnect: { maxDelayMs: 30000 },
   quickReplies: ['Thanks for the follow! 💜', 'Be right back!', 'GG everyone!'],

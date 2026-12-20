@@ -26,9 +26,10 @@ const paths: Record<string, string> = {
   mic: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zm7 9a7 7 0 01-14 0m7 7v3',
   heart: 'M12 21s-8-5.3-8-11a5 5 0 019-3 5 5 0 019 3c0 5.7-8 11-8 11z',
   users: 'M16 11a4 4 0 10-4-4 4 4 0 004 4zM8 11a3 3 0 10-3-3 3 3 0 003 3zm8 2c-3 0-8 1.5-8 4.5V20h16v-2.5c0-3-5-4.5-8-4.5zM8 13c-.6 0-1.3 0-2 .2C3.8 13.7 1 14.8 1 17v3h5v-2.5c0-1.6.8-2.8 2-3.7z',
-  external: 'M14 3h7v7m0-7L10 14M19 14v6H4V5h6'
+  external: 'M14 3h7v7m0-7L10 14M19 14v6H4V5h6',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zm-9 9l9 5 9-5M3 16l9 5 9-5'
 };
-const stroked = new Set(['chart', 'x', 'check', 'copy', 'mic', 'sidebar', 'external']);
+const stroked = new Set(['chart', 'x', 'check', 'copy', 'mic', 'sidebar', 'external', 'layers']);
 
 export function Icon({ name, className = 'w-4 h-4' }: { name: string; className?: string }) {
   const s = stroked.has(name);

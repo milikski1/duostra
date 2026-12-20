@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { useStore, onServer, getState, saveSettings, fmtNum, uptime, api, Ev, Msg } from './api';
 import { Icon, PlatformIcon, StatusDot, ConfirmHost, ToastHost, useNow } from './ui';
 import { ChatFeed, Composer } from './Chat';
-import { Welcome, Dashboard, ChatPage, AlertsPage, AnalyticsPage, ModerationPage, ObsPage, SettingsPage, EventList, EV_ICON } from './pages';
+import { Welcome, Dashboard, ChatPage, AlertsPage, AnalyticsPage, ModerationPage, ObsPage, OverlaysPage, SettingsPage, EventList, EV_ICON } from './pages';
 import { play } from './sound';
 
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard'], ['chat', 'Unified Chat', 'chat'], ['alerts', 'Alerts', 'bell'], ['analytics', 'Analytics', 'chart'],
-  ['moderation', 'Moderation', 'shield'], ['obs', 'OBS Controls', 'video'], ['settings', 'Settings', 'gear']
+  ['moderation', 'Moderation', 'shield'], ['obs', 'OBS Controls', 'video'], ['overlays', 'Overlays', 'layers'], ['settings', 'Settings', 'gear']
 ] as const;
 type Route = (typeof NAV)[number][0] | 'dock' | 'popout';
 export const openPopout = () => window.open('/#/popout', 'sf-popout', 'width=380,height=600');
@@ -39,7 +39,7 @@ function Shell({ route }: { route: Route }) {
   const right = useStore(s => s.settings.layout.rightSidebar);
   const compact = useStore(s => s.settings.appearance.compact);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sf_nav') === '1');
-  const page = { dashboard: <Dashboard />, chat: <ChatPage />, alerts: <AlertsPage />, analytics: <AnalyticsPage />, moderation: <ModerationPage />, obs: <ObsPage />, settings: <SettingsPage />, dock: null, popout: null }[route] ?? <Dashboard />;
+  const page = { dashboard: <Dashboard />, chat: <ChatPage />, alerts: <AlertsPage />, analytics: <AnalyticsPage />, moderation: <ModerationPage />, obs: <ObsPage />, overlays: <OverlaysPage />, settings: <SettingsPage />, dock: null, popout: null }[route] ?? <Dashboard />;
   const fullHeight = route === 'dashboard' || route === 'chat';
   const small = collapsed || compact;
   useEffect(() => {

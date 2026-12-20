@@ -82,6 +82,20 @@ test('overlay websocket: key required, receives public data only; test alerts la
   assert.ok(!msgs.some(m => m.type === 'status' || m.type === 'obs'));
 });
 
+test('overlay widgets: settings saved and sent to overlays; goals count real events only', async () => {
+  const h = { cookie, origin: base, 'content-type': 'application/json' };
+  await fetch(`${base}/api/settings`, { method: 'PUT', headers: h, body: JSON.stringify({ widgets: { goal: { target: 10, title: 'Subs!' } } }) });
+  const ws = new WebSocket(`ws://localhost:${port}/ws?overlay=${s.auth.overlayKey}`);
+  const hello = await new Promise(r => ws.on('message', d => r(JSON.parse(d))));
+  ws.close();
+  assert.equal(hello.data.overlay.widgets.goal.target, 10);
+  assert.equal(hello.data.overlay.widgets.goal.type, 'follow');
+  const before = s.hub.goalCounts.follow || 0;
+  s.hub.addEvent({ platform: 'twitch', type: 'follow', user: 'Real' });
+  s.hub.addEvent({ platform: 'twitch', type: 'follow', user: 'Fake', simulated: true });
+  assert.equal(s.hub.goalCounts.follow, before + 1);
+});
+
 test('overlay link gets overlay feed even with a session cookie; bad key with cookie is refused', async () => {
   const ws = new WebSocket(`ws://localhost:${port}/ws?overlay=${s.auth.overlayKey}`, { headers: { cookie } });
   const hello = await new Promise(r => ws.on('message', d => r(JSON.parse(d))));

@@ -107,7 +107,7 @@ export async function startServer({ dataDir, secretBox = null, port = Number(pro
     if (!updater) return reply.code(404).send({ error: 'Updates only work in the installed desktop app' });
     return updater.install() ? { ok: true } : reply.code(409).send({ error: 'No update is ready yet' });
   });
-  app.put('/api/settings', async req => { store.updateSettings(req.body || {}); hub.broadcast('settings', store.settings); hub.broadcast('overlay', store.settings.overlay); hub.history?.prune(); return store.settings; });
+  app.put('/api/settings', async req => { store.updateSettings(req.body || {}); hub.broadcast('settings', store.settings); hub.broadcast('overlay', hub.overlayConfig()); hub.history?.prune(); return store.settings; });
   app.put('/api/credentials', async req => {
     const b = req.body || {}, cur = store.getSecret('appCreds') || {};
     const clean = v => typeof v === 'string' ? v.trim().slice(0, 200) : undefined;
