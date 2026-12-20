@@ -359,6 +359,7 @@
     const ext = b => { b.href = releasesUrl; b.target = '_blank'; b.rel = 'noopener noreferrer'; };
     document.querySelectorAll('.dl-btn').forEach(b => {
       b.removeAttribute('aria-disabled');
+      if (state === 'ok') b.dataset.ready = '1'; else delete b.dataset.ready;
       if (state === 'ok') { b.href = directUrl; b.removeAttribute('target'); b.textContent = `⬇ Download v${info.version} (${info.size} MB)`; }
       else if (state === 'none') { ext(b); b.textContent = '⏳ Coming soon: watch on GitHub ↗'; }
       else { ext(b); b.textContent = '⬇ Get it on GitHub Releases ↗'; } // never guess a direct link we couldn't confirm
@@ -369,6 +370,7 @@
     $('hero-meta').textContent = state === 'ok' ? `v${info.version} · ${info.size} MB · ready to download` : state === 'none' ? 'Coming soon' : 'On GitHub Releases';
     $('details').hidden = state !== 'ok';
     if (state !== 'ok') return;
+    sfx('ok'); // silent unless sound is on and already unlocked by a click
     $('m-ver').textContent = info.version;
     $('m-date').textContent = fmtDate(info.date);
     $('m-file').textContent = `${CONFIG.asset} · ${info.size} MB`;
@@ -410,20 +412,45 @@
   });
 
   // ---------- optional sound effects (off by default) ----------
-  let ctx = null, on = localStorage.getItem('duo_sfx') === '1';
+  // Browsers only allow audio after a user gesture, so the AudioContext is created/resumed inside one.
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, master = null, on = false;
+  try { on = localStorage.getItem('duo_sfx') === '1'; } catch {}
   const snd = $('snd');
-  const paint = () => { snd.setAttribute('aria-pressed', on); snd.textContent = on ? '🔊 Sounds on' : '🔇 Sounds off'; };
-  paint();
-  function tone(f, start, dur, type = 'sine', vol = .12, to) {
+  snd.setAttribute('aria-label', 'Sound effects');
+  const paint = () => { snd.setAttribute('aria-pressed', String(on)); snd.textContent = on ? '🔊 Sound on' : '🔇 Sound off'; };
+  if (!AC) { on = false; snd.disabled = true; snd.textContent = '🔇 No audio'; snd.title = 'Sound effects aren\'t supported in this browser'; }
+  else paint();
+  function unlock() {
+    if (!on || !AC) return;
+    try { if (!ctx) { ctx = new AC(); master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume(); }
+    catch { ctx = null; }
+  }
+  function tone(f, start, dur, vol, to, type = 'sine') {
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + start;
     o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + .02);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur + .03);
   }
-  const SFX = { click: () => tone(520, 0, .12, 'triangle', .12, 1040), msg: () => tone(800, 0, .07, 'sine', .03), on: () => { tone(440, 0, .1, 'sine', .1, 880); tone(880, .08, .16, 'sine', .07, 1320); } };
-  const sfx = n => { if (!on) return; ctx ||= new AudioContext(); ctx.resume(); SFX[n](); };
-  snd.addEventListener('click', () => { on = !on; localStorage.setItem('duo_sfx', on ? '1' : '0'); paint(); sfx('on'); });
-  document.querySelectorAll('.btn').forEach(b => b.addEventListener('click', () => sfx('click')));
+  const SFX = {
+    click: () => tone(1400, 0, .045, .05, 700, 'triangle'),                    // soft tick
+    msg: () => { tone(880, 0, .09, .025); tone(1320, .05, .1, .018); },        // light two-note blip
+    paid: () => { tone(1046, 0, .12, .03); tone(1568, .07, .16, .025); },     // brighter blip for the demo Super Chat
+    ok: () => { tone(660, 0, .12, .05); tone(880, .09, .12, .05); tone(1320, .18, .22, .04); } // short success chime
+  };
+  // Plays only when on AND audio is already unlocked by a gesture; never throws.
+  const sfx = n => { if (on && ctx && ctx.state === 'running') try { SFX[n](); } catch {} };
+  window.__sfx = { get on() { return on; }, get state() { return ctx ? ctx.state : 'none'; }, play: sfx }; // for testing
+  ['pointerdown', 'keydown'].forEach(e => addEventListener(e, unlock, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : on && ctx.resume(); });
+  snd.addEventListener('click', () => {
+    on = !on;
+    try { localStorage.setItem('duo_sfx', on ? '1' : '0'); } catch {}
+    paint(); unlock();
+    if (on && ctx) ctx.resume().then(() => sfx('click'), () => {});
+  });
+  document.querySelectorAll('.btn:not(.dl-btn)').forEach(b => b.addEventListener('click', () => sfx('click')));
+  document.querySelectorAll('.dl-btn').forEach(b => b.addEventListener('click', () => sfx(b.dataset.ready ? 'ok' : 'click')));
 
   // ---------- demo chat (made-up messages, clearly labelled DEMO) ----------
   const TW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146FF" d="M4.3 2L3 5.4V20h5v3h2.8l3-3h4.1L22 14.8V2H4.3zm15.8 11.9l-3.2 3.2h-5l-2.8 2.8v-2.8H5V3.9h15.1v10z"/></svg>';
@@ -456,7 +483,7 @@
       pop.append(row(d)); if (pop.children.length > 6) pop.firstChild.remove();
       tv = Math.max(8, tv + Math.round(Math.random() * 2 - 1)); yv = Math.max(3, yv + Math.round(Math.random() * 2 - 1));
       $('tv').textContent = tv; $('yv').textContent = yv; $('cv').textContent = tv + yv;
-      sfx('msg');
+      sfx(d[4] ? 'paid' : 'msg');
     }, 2200);
   }
 </script>
