@@ -82,6 +82,16 @@ test('overlay websocket: key required, receives public data only; test alerts la
   assert.ok(!msgs.some(m => m.type === 'status' || m.type === 'obs'));
 });
 
+test('overlay link gets overlay feed even with a session cookie; bad key with cookie is refused', async () => {
+  const ws = new WebSocket(`ws://localhost:${port}/ws?overlay=${s.auth.overlayKey}`, { headers: { cookie } });
+  const hello = await new Promise(r => ws.on('message', d => r(JSON.parse(d))));
+  ws.close();
+  assert.equal(hello.data.overlay.chatStyle, 'box');
+  assert.ok(!('settings' in hello.data));
+  const bad = new WebSocket(`ws://localhost:${port}/ws?overlay=wrong`, { headers: { cookie } });
+  await new Promise(r => bad.on('error', r));
+});
+
 test('history: opt-in, search, CSV export, delete', async () => {
   const h = { cookie, origin: base, 'content-type': 'application/json' };
   await fetch(`${base}/api/settings`, { method: 'PUT', headers: h, body: JSON.stringify({ history: { enabled: true } }) });

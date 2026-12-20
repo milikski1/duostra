@@ -11,7 +11,7 @@ export const DEFAULTS = {
   },
   history: { enabled: false, retentionDays: 30 },
   obs: { url: 'ws://127.0.0.1:4455', autoConnect: false },
-  overlay: { showChat: true, showAlerts: true, showViewers: false, selectedOnly: false, font: 'Segoe UI', fontSize: 22, animation: 'slide', duration: 30, showNames: true, showBadges: true, customCss: '' },
+  overlay: { chatStyle: 'box', boxOpacity: 0.55, boxTitle: 'Live chat', showChat: true, showAlerts: true, showViewers: false, selectedOnly: false, font: 'Segoe UI', fontSize: 22, animation: 'slide', duration: 30, showNames: true, showBadges: true, customCss: '' },
   youtube: { minPollMs: 8000 },
   reconnect: { maxDelayMs: 30000 },
   quickReplies: ['Thanks for the follow! 💜', 'Be right back!', 'GG everyone!'],

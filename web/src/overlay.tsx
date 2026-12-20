@@ -43,25 +43,37 @@ function Overlay() {
   const visible = msgs.filter(m => (!cfg.selectedOnly || (m as any).selected) && (!cfg.duration || now - m.at < cfg.duration * 1000)).slice(-15);
   const anim = cfg.animation === 'slide' ? 'sfIn .35s ease-out both' : cfg.animation === 'fade' ? 'sfFade .4s ease-out both' : 'none';
   const pc = (p: string) => p === 'twitch' ? colors.twitchColor : colors.youtubeColor;
+  const box = cfg.chatStyle === 'box';
+  const a = Math.min(1, Math.max(0, Number(cfg.boxOpacity ?? 0.55)));
+  const list = visible.map(m => (
+    <div key={m.platform + m.id + m.at} className="msg" style={{ borderLeft: `3px solid ${pc(m.platform)}`, ...(m.paid ? { background: `${pc(m.platform)}55` } : {}) }}>
+      {cfg.showBadges && <PIcon p={m.platform} />}
+      {cfg.showBadges && m.user.badges?.filter(b => b.url).map((b, i) => <img key={i} src={b.url} alt="" style={{ height: '1em', marginRight: 4, verticalAlign: '-0.1em' }} />)}
+      {cfg.showNames && <b className="name" style={{ color: m.user.color || pc(m.platform) }}>{m.user.name}: </b>}
+      {m.paid && <b style={{ color: '#fde68a' }}>{m.paid.amount} </b>}
+      {m.parts.map((p, i) => p.t === 'emote' ? <img key={i} src={p.url} alt={p.alt} style={{ height: '1.5em', verticalAlign: 'middle' }} /> : <span key={i}>{p.v}</span>)}
+    </div>
+  ));
   return (
     <div style={{ fontFamily: `"${cfg.font}", "Segoe UI", sans-serif`, fontSize: cfg.fontSize, color: '#fff', height: '100vh', position: 'relative' }}>
       <style>{`@keyframes sfIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}@keyframes sfFade{from{opacity:0}to{opacity:1}}@keyframes sfPop{0%{opacity:0;transform:translate(-50%,-20px) scale(.9)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
         .msg{animation:${anim};margin:6px 12px;padding:6px 12px;border-radius:12px;background:rgba(14,14,18,.55);backdrop-filter:blur(4px);text-shadow:0 1px 2px rgba(0,0,0,.6);line-height:1.35;word-wrap:break-word}
+        .box{position:absolute;inset:8px;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+        .box .head{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:.62em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+        .box .list{flex:1;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:2px 0 8px}
+        .box .msg{background:none;backdrop-filter:none;margin:2px 10px;padding:3px 8px;border-radius:8px}
         .alert{position:absolute;top:24px;left:50%;transform:translateX(-50%);animation:sfPop .45s cubic-bezier(.2,1.4,.4,1) both;padding:16px 28px;border-radius:18px;background:rgba(14,14,18,.85);text-align:center;min-width:320px}
         ${(cfg.customCss || '').replace(/<\/?style/gi, '')}`}</style>
       {cfg.showViewers && viewers && <div className="viewers" style={{ position: 'absolute', top: 12, right: 12, display: 'flex', gap: 14, padding: '6px 14px', borderRadius: 12, background: 'rgba(14,14,18,.6)', fontSize: '0.8em' }}>
         {viewers.twitch?.live && <span><PIcon p="twitch" />{viewers.twitch.viewers ?? '—'}</span>}{viewers.youtube?.live && <span><PIcon p="youtube" />{viewers.youtube.viewers ?? '—'}</span>}</div>}
-      {cfg.showChat && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}>
-        {visible.map(m => (
-          <div key={m.platform + m.id + m.at} className="msg" style={{ borderLeft: `3px solid ${pc(m.platform)}`, ...(m.paid ? { background: `${pc(m.platform)}55` } : {}) }}>
-            {cfg.showBadges && <PIcon p={m.platform} />}
-            {cfg.showBadges && m.user.badges?.filter(b => b.url).map((b, i) => <img key={i} src={b.url} alt="" style={{ height: '1em', marginRight: 4, verticalAlign: '-0.1em' }} />)}
-            {cfg.showNames && <b className="name" style={{ color: m.user.color || pc(m.platform) }}>{m.user.name}: </b>}
-            {m.paid && <b style={{ color: '#fde68a' }}>{m.paid.amount} </b>}
-            {m.parts.map((p, i) => p.t === 'emote' ? <img key={i} src={p.url} alt={p.alt} style={{ height: '1.5em', verticalAlign: 'middle' }} /> : <span key={i}>{p.v}</span>)}
-          </div>
-        ))}
-      </div>}
+      {cfg.showChat && !box && <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}>{list}</div>}
+      {cfg.showChat && box && (
+        // Same tint as the desktop pop-out. OBS can't blur the game behind a browser source, so this is tint only.
+        <div className="box" style={{ background: `linear-gradient(160deg, rgba(145,70,255,${a * 0.35}), rgba(11,11,15,${a}) 40%, rgba(255,0,51,${a * 0.25}))` }}>
+          {cfg.boxTitle && <div className="head"><img src="/favicon.png" alt="" style={{ height: '1.4em' }} />{cfg.boxTitle}</div>}
+          <div className="list">{list}</div>
+        </div>
+      )}
       {cfg.showAlerts && alerts.slice(0, 1).map(a => (
         <div key={a.id} className="alert" style={{ border: `2px solid ${pc(a.platform)}`, boxShadow: `0 0 40px ${pc(a.platform)}88` }}>
           <div style={{ fontSize: '1.4em', fontWeight: 800 }}><PIcon p={a.platform} />{a.user} <span style={{ color: pc(a.platform) }}>{LABEL[a.type] || ''}</span></div>

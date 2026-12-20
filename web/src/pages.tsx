@@ -469,6 +469,9 @@ function OverlaySettings({ s }: { s: any }) {
       <Toggle label="Show usernames" on={o.showNames} onChange={v => set({ showNames: v })} />
       <Toggle label="Show badges" on={o.showBadges} onChange={v => set({ showBadges: v })} />
       <div className="grid gap-3 py-2 sm:grid-cols-2">
+        <label className="text-xs text-ink-300">Chat style<select className="input mt-1" value={o.chatStyle} onChange={e => set({ chatStyle: e.target.value })}><option value="box">Tinted chat box (like the pop-out)</option><option value="bubbles">Floating bubbles</option></select></label>
+        {o.chatStyle === 'box' && <label className="text-xs text-ink-300">Box tint · {Math.round(o.boxOpacity * 100)}%<input type="range" min={0} max={0.95} step={0.05} value={o.boxOpacity} onChange={e => set({ boxOpacity: +e.target.value })} className="mt-3 w-full accent-violet-500" /></label>}
+        {o.chatStyle === 'box' && <label className="text-xs text-ink-300">Box title (empty = no header)<input className="input mt-1" maxLength={40} value={o.boxTitle} onChange={e => set({ boxTitle: e.target.value })} /></label>}
         <label className="text-xs text-ink-300">Font<input className="input mt-1" value={o.font} onChange={e => set({ font: e.target.value })} /></label>
         <label className="text-xs text-ink-300">Font size · {o.fontSize}px<input type="range" min={12} max={48} value={o.fontSize} onChange={e => set({ fontSize: +e.target.value })} className="mt-3 w-full accent-violet-500" /></label>
         <label className="text-xs text-ink-300">Animation<select className="input mt-1" value={o.animation} onChange={e => set({ animation: e.target.value })}><option value="slide">Slide</option><option value="fade">Fade</option><option value="none">None</option></select></label>

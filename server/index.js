@@ -201,7 +201,9 @@ export async function startServer({ dataDir, secretBox = null, port = Number(pro
     const u = new URL(req.url, base);
     const deny = () => { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); };
     if (u.pathname !== '/ws' || !hosts.has(req.headers.host) || (req.headers.origin && !origins.has(req.headers.origin))) return deny();
-    const scope = auth.check(parseCookies(req.headers.cookie).sf_session) ? 'full' : auth.checkOverlay(u.searchParams.get('overlay')) ? 'overlay' : null;
+    // An overlay link always gets the read-only overlay feed, even in a browser that also holds a session cookie.
+    const ov = u.searchParams.get('overlay');
+    const scope = ov !== null ? (auth.checkOverlay(ov) ? 'overlay' : null) : auth.check(parseCookies(req.headers.cookie).sf_session) ? 'full' : null;
     if (!scope) return deny();
     wss.handleUpgrade(req, socket, head, ws => hub.addClient(ws, scope));
   });
