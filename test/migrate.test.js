@@ -27,6 +27,25 @@ test('migrate: copies old data over an empty new store once, keeps backups, neve
   assert.equal(fs.readFileSync(path.join(data, 'secrets.bin'), 'utf8'), 'NEWER');
 });
 
+test('store: an unreadable secrets file is set aside as .bak, never overwritten', async () => {
+  const { Store } = await import('../server/store.js');
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'secrets.bin'), 'v10-encrypted-with-another-key');
+  const box = { encrypt: s => Buffer.from('ENC:' + s), decrypt: b => { const t = b.toString(); if (!t.startsWith('ENC:')) throw new Error('bad key'); return t.slice(4); } };
+  const s = new Store(dir, box);
+  s.setSecret('x', 1);
+  const bak = fs.readdirSync(dir).find(f => f.startsWith('secrets.bin.unreadable-'));
+  assert.ok(bak, 'backup kept');
+  assert.equal(fs.readFileSync(path.join(dir, bak), 'utf8'), 'v10-encrypted-with-another-key');
+});
+
+test('migrate: copies Local State and settings with the secrets', () => {
+  const legacy = tmp(), data = tmp();
+  for (const f of ['secrets.bin', 'Local State', 'settings.json']) fs.writeFileSync(path.join(legacy, f), f);
+  migrateLegacy(legacy, data);
+  for (const f of ['secrets.bin', 'Local State', 'settings.json']) assert.equal(fs.readFileSync(path.join(data, f), 'utf8'), f);
+});
+
 test('migrate: does nothing without old data', () => {
   const data = tmp();
   assert.equal(migrateLegacy(path.join(data, 'missing'), data), false);

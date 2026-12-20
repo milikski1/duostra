@@ -4,8 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const FILES = ['secrets.bin', 'history.db', 'history.db-wal', 'history.db-shm', 'window.json'];
-export const MARKER = '.migrated-from-streamfusion';
+// 'Local State' holds the key the desktop app's encrypted secrets.bin needs: they must move together.
+// It has to be copied before Chromium reads it, i.e. before app 'ready' (main.js runs this at top level).
+const FILES = ['secrets.bin', 'Local State', 'settings.json', 'history.db', 'history.db-wal', 'history.db-shm', 'window.json'];
+// v2: the first version (v1.0.3) missed 'Local State' and settings.json, so it runs once more where only v1 ran.
+export const MARKER = '.migrated-from-streamfusion-v2';
 
 /** @returns {boolean} true if data was copied */
 export function migrateLegacy(legacyDir, dataDir) {

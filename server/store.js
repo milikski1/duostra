@@ -48,7 +48,10 @@ export class Store {
     try { raw = fs.readFileSync(this.secretsFile); } catch { return {}; }
     try { return JSON.parse(this.box ? this.box.decrypt(raw) : raw.toString('utf8')); } catch {}
     // Plaintext file written by standalone mode: migrate to encrypted storage.
-    try { const s = JSON.parse(raw.toString('utf8')); if (this.box) { this.secrets = s; this.setSecret('_migrated', true); } return s; } catch { return {}; }
+    try { const s = JSON.parse(raw.toString('utf8')); if (this.box) { this.secrets = s; this.setSecret('_migrated', true); } return s; } catch {}
+    // Unreadable (e.g. encrypted with another folder's key): set it aside instead of overwriting it later.
+    try { fs.renameSync(this.secretsFile, `${this.secretsFile}.unreadable-${Date.now()}.bak`); } catch {}
+    return {};
   }
   updateSettings(patch) {
     this.settings = merge(DEFAULTS, this.settings, patch);

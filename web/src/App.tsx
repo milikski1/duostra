@@ -29,7 +29,7 @@ export default function App() {
   if (!ready) return <div className="bg-mesh grid h-full place-items-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-violet-500 border-t-transparent" /></div>;
   if (route === 'popout') return <><Popout /><ToastHost /><ConfirmHost /></>;
   if (route === 'dock') return <><Dock /><AlertLayer dock /><ToastHost /><ConfirmHost /></>;
-  if (!welcomed && !acc.twitch.connected && !acc.youtube.connected) return <><Welcome onDone={() => { localStorage.setItem('sf_welcomed', '1'); setWelcomed(true); }} /><ToastHost /><ConfirmHost /></>;
+  if (!welcomed && !acc.twitch.connected && !acc.youtube.connected) return <><UpdateBanner /><Welcome onDone={() => { localStorage.setItem('sf_welcomed', '1'); setWelcomed(true); }} /><ToastHost /><ConfirmHost /></>;
   return <><Shell route={route} /><AlertLayer /><ToastHost /><ConfirmHost /></>;
 }
 
