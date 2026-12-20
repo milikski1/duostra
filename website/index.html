@@ -3,332 +3,431 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Duostra — Twitch + YouTube, one dashboard</title>
-<meta name="description" content="Duostra merges Twitch and YouTube chat, alerts, moderation and OBS control into one free Windows app — with an always-on-top pop-out chat for gaming." />
-<meta property="og:title" content="Duostra — Twitch + YouTube, one dashboard" />
-<meta property="og:description" content="One chat. Two platforms. Zero tab-switching." />
+<title>Duostra: Twitch + YouTube chat in one window</title>
+<meta name="description" content="Free Windows app for simulcasters: read and reply to Twitch and YouTube chat in one place, with a see-through chat over your game. Open source." />
+<meta property="og:title" content="Duostra: Twitch + YouTube chat in one window" />
+<meta property="og:description" content="Keep up with two chats while you play. Free and open source for Windows." />
 <meta name="theme-color" content="#0b0b0f" />
 <link rel="icon" href="favicon.svg" />
 <style>
-  :root { --tw:#9146ff; --yt:#ff0033; --bg:#0b0b0f; --ink:#e7e7ef; --mute:#9a9aae; --panel:#14141b; }
+  :root { --tw:#9146ff; --yt:#ff0033; --bg:#0b0b0f; --ink:#ececf3; --mute:#b4b4c6; --dim:#9090a6; --line:rgba(255,255,255,.09); --focus:#c4b5fd; }
   * { box-sizing: border-box; margin: 0; }
   html { scroll-behavior: smooth; }
-  body { background: var(--bg); color: var(--ink); font-family: "Inter","Segoe UI Variable","Segoe UI",system-ui,sans-serif; line-height: 1.55; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-  a { color: inherit; text-decoration: none; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  body { background: var(--bg); color: var(--ink); font-family: "Inter","Segoe UI Variable","Segoe UI",system-ui,sans-serif; line-height: 1.6; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 22px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 10px; }
+  .skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: #fff; color: #000; padding: 8px 14px; border-radius: 8px; font-weight: 700; }
+  .skip:focus { left: 8px; }
+  code { font: 600 .9em ui-monospace, Consolas, monospace; background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+  kbd { font: 700 12px ui-monospace, Consolas, monospace; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); color: #fff; white-space: nowrap; }
 
-  /* animated aurora background */
-  .aurora { position: fixed; inset: -20%; z-index: -2; filter: blur(80px); opacity: .55; pointer-events: none; }
-  .aurora i { position: absolute; width: 50vw; height: 50vw; border-radius: 50%; animation: drift 22s ease-in-out infinite alternate; }
+  /* background */
+  .aurora { position: fixed; inset: -20%; z-index: -2; filter: blur(90px); opacity: .45; pointer-events: none; }
+  .aurora i { position: absolute; width: 50vw; height: 50vw; border-radius: 50%; animation: drift 24s ease-in-out infinite alternate; }
   .aurora i:nth-child(1) { background: radial-gradient(circle, var(--tw), transparent 60%); left: 0; top: 0; }
-  .aurora i:nth-child(2) { background: radial-gradient(circle, var(--yt), transparent 60%); right: 0; top: 10%; animation-delay: -8s; opacity: .7; }
-  .aurora i:nth-child(3) { background: radial-gradient(circle, #6d28d9, transparent 60%); left: 30%; bottom: -10%; animation-delay: -14s; }
-  @keyframes drift { to { transform: translate(8vw, 6vh) scale(1.15); } }
-  .grain { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .06; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .aurora i:nth-child(2) { background: radial-gradient(circle, var(--yt), transparent 60%); right: 0; top: 10%; animation-delay: -9s; opacity: .6; }
+  @keyframes drift { to { transform: translate(8vw, 6vh) scale(1.12); } }
 
   /* nav */
-  nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); background: rgba(11,11,15,.6); border-bottom: 1px solid rgba(255,255,255,.06); }
-  nav .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -.02em; }
-  .logo img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 6px 24px -6px rgba(145,70,255,.7); }
-  nav .links { display: flex; gap: 24px; margin-left: auto; color: var(--mute); font-size: 14px; font-weight: 500; }
-  nav .links a:hover { color: #fff; }
-  .snd { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: var(--mute); border-radius: 999px; padding: 7px 12px; font: 600 12px inherit; cursor: pointer; transition: .2s; }
-  .snd[aria-pressed="true"] { color: #fff; border-color: rgba(167,139,250,.5); background: rgba(139,92,246,.18); }
+  nav { position: sticky; top: 0; z-index: 30; backdrop-filter: blur(14px); background: rgba(11,11,15,.78); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 18px; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; text-decoration: none; }
+  .logo img { width: 32px; height: 32px; border-radius: 9px; }
+  .menu { display: flex; gap: 22px; margin-left: auto; align-items: center; }
+  .menu a { color: var(--mute); text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 2px; }
+  .menu a:hover { color: #fff; }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--mute); border-radius: 999px; padding: 7px 12px; font: 600 13px inherit; cursor: pointer; }
+  .ctl[aria-pressed="true"] { color: #fff; border-color: rgba(196,181,253,.55); background: rgba(139,92,246,.2); }
+  .burger { display: none; margin-left: auto; }
 
   /* buttons */
-  .btn { display: inline-flex; align-items: center; gap: 10px; border-radius: 14px; padding: 14px 22px; font-weight: 700; font-size: 15px; cursor: pointer; border: 0; transition: transform .15s, box-shadow .25s, filter .2s; }
-  .btn:active { transform: scale(.97); }
-  .btn-main { color: #fff; background: linear-gradient(135deg, #8b5cf6, #d946ef 55%, #ff3366); box-shadow: 0 12px 40px -10px rgba(217,70,239,.7); }
-  .btn-main:hover { transform: translateY(-2px); box-shadow: 0 18px 50px -10px rgba(217,70,239,.9); filter: brightness(1.08); }
-  .btn-ghost { color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
-  .btn-ghost:hover { background: rgba(255,255,255,.1); transform: translateY(-2px); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; padding: 14px 22px; font-weight: 700; font-size: 15px; cursor: pointer; border: 0; text-decoration: none; transition: transform .15s, box-shadow .25s, filter .2s; }
+  .btn:active { transform: scale(.98); }
+  .btn-main { color: #fff; background: linear-gradient(135deg, #7c3aed, #c026d3 55%, #e11d48); box-shadow: 0 12px 36px -12px rgba(192,38,211,.75); }
+  .btn-main:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn-ghost { color: #fff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); }
+  .btn-ghost:hover { background: rgba(255,255,255,.12); }
+  .btn[aria-disabled="true"] { opacity: .75; cursor: default; filter: saturate(.6); }
 
   /* hero */
-  .hero { padding: 90px 0 60px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
-  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); font-size: 13px; color: var(--mute); }
-  .pill b { background: linear-gradient(90deg,#a78bfa,#fb7185); color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
-  h1 { font-size: clamp(42px, 6vw, 72px); line-height: 1.02; letter-spacing: -.04em; font-weight: 850; margin: 22px 0 18px; }
-  .grad { background: linear-gradient(90deg, #b794ff, #f0abfc 45%, #ff5c7a); -webkit-background-clip: text; background-clip: text; color: transparent; background-size: 200% auto; animation: shine 6s linear infinite; }
-  @keyframes shine { to { background-position: 200% center; } }
-  .lead { font-size: 19px; color: var(--mute); max-width: 540px; }
-  .cta { display: flex; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
-  .fine { margin-top: 14px; font-size: 13px; color: #6b6b7e; }
+  .hero { padding: 64px 0 40px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 13px; color: var(--mute); }
+  .pill b { background: linear-gradient(90deg,#8b5cf6,#e11d48); color: #fff; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+  h1 { font-size: clamp(34px, 5.2vw, 60px); line-height: 1.06; letter-spacing: -.035em; font-weight: 850; margin: 18px 0 16px; }
+  .grad { background: linear-gradient(90deg, #c4b5fd, #f0abfc 45%, #fda4af); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 18px; color: var(--mute); max-width: 560px; }
+  .cta { display: flex; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
+  .facts { list-style: none; padding: 0; margin-top: 22px; display: grid; gap: 8px; font-size: 14px; color: var(--mute); }
+  .facts li { display: flex; gap: 10px; align-items: baseline; }
+  .facts b { color: #fff; min-width: 74px; }
 
-  /* app mockup */
-  .mock { position: relative; border-radius: 22px; background: rgba(20,20,27,.85); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 40px 120px -30px rgba(145,70,255,.55), 0 0 0 1px rgba(255,255,255,.03) inset; overflow: hidden; transform: perspective(1400px) rotateY(-8deg) rotateX(4deg); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
-  .mock:hover { transform: perspective(1400px) rotateY(0) rotateX(0); }
-  .mock .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; color: var(--mute); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: #2e2e3b; }
-  .tabs { display: flex; gap: 6px; padding: 12px 16px 6px; }
-  .tab { font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 8px; color: var(--mute); background: rgba(255,255,255,.04); }
-  .tab.on { color: #fff; background: rgba(255,255,255,.1); }
-  .feed { height: 330px; padding: 6px 12px 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 22%); }
-  .m { display: flex; gap: 8px; align-items: baseline; font-size: 14px; padding: 6px 10px; border-radius: 10px; animation: pop .45s cubic-bezier(.2,1.3,.4,1) both; }
+  /* demo mockup */
+  .mock { position: relative; border-radius: 20px; background: rgba(20,20,27,.9); border: 1px solid var(--line); box-shadow: 0 36px 100px -36px rgba(145,70,255,.6); overflow: hidden; }
+  .mock .bar { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #34344a; }
+  .demo-tag { margin-left: auto; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #fde68a; background: rgba(245,158,11,.16); border: 1px solid rgba(245,158,11,.35); padding: 2px 8px; border-radius: 999px; }
+  .tabs { display: flex; gap: 6px; padding: 12px 14px 6px; }
+  .tab { font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 8px; color: var(--dim); background: rgba(255,255,255,.05); }
+  .tab.on { color: #fff; background: rgba(255,255,255,.12); }
+  .feed { height: 300px; padding: 6px 12px 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 25%); }
+  .m { display: flex; gap: 8px; align-items: baseline; font-size: 14px; padding: 5px 9px; border-radius: 10px; animation: pop .4s ease-out both; }
   .m .ic { width: 14px; height: 14px; flex: none; transform: translateY(2px); }
-  .m b { font-weight: 700; }
-  .m.paid { background: linear-gradient(90deg, rgba(255,0,51,.25), transparent); border-left: 2px solid var(--yt); }
-  .m.cheer { background: linear-gradient(90deg, rgba(145,70,255,.28), transparent); border-left: 2px solid var(--tw); }
+  .m.paid { background: linear-gradient(90deg, rgba(255,0,51,.22), transparent); border-left: 2px solid var(--yt); }
   .amt { color: #fde68a; font-weight: 800; margin-right: 4px; }
-  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
-  .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 12px 14px; }
-  .stat { background: rgba(255,255,255,.04); border-radius: 12px; padding: 10px 12px; }
-  .stat small { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #6b6b7e; }
-  .stat strong { font-size: 22px; font-variant-numeric: tabular-nums; }
-  .toast { position: absolute; right: 14px; top: 54px; display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 14px; background: rgba(34,34,45,.95); border: 1px solid rgba(255,255,255,.1); font-size: 13px; box-shadow: 0 10px 40px -10px var(--c); opacity: 0; transform: translateY(-10px); transition: .35s; }
-  .toast.show { opacity: 1; transform: none; }
-  .illus { position: absolute; bottom: 8px; right: 12px; font-size: 10px; color: #55556a; }
-
-  /* logos strip */
-  .strip { display: flex; justify-content: center; gap: 44px; flex-wrap: wrap; padding: 30px 0 10px; color: #6b6b7e; font-weight: 700; letter-spacing: .08em; font-size: 13px; text-transform: uppercase; }
-  .strip span { display: flex; align-items: center; gap: 8px; }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
+  .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 12px 12px; }
+  .stat { background: rgba(255,255,255,.05); border-radius: 12px; padding: 8px 12px; }
+  .stat small { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .stat strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .caption { font-size: 12px; color: var(--dim); margin-top: 10px; text-align: center; }
 
   /* sections */
-  section { padding: 90px 0; }
-  .eyebrow { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: #a78bfa; font-weight: 800; }
-  h2 { font-size: clamp(32px, 4.2vw, 50px); letter-spacing: -.035em; line-height: 1.08; margin: 12px 0 16px; font-weight: 850; }
-  .sub { color: var(--mute); font-size: 18px; max-width: 620px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 48px; }
-  .card { position: relative; padding: 26px; border-radius: 20px; background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015)); border: 1px solid rgba(255,255,255,.07); overflow: hidden; transition: transform .3s, border-color .3s; }
-  .card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(400px circle at var(--x,50%) var(--y,0%), rgba(167,139,250,.16), transparent 40%); opacity: 0; transition: opacity .3s; }
-  .card:hover { transform: translateY(-4px); border-color: rgba(167,139,250,.3); }
-  .card:hover::before { opacity: 1; }
-  .card .ico { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; font-size: 22px; margin-bottom: 16px; background: linear-gradient(135deg, rgba(145,70,255,.3), rgba(255,0,51,.2)); }
-  .card h3 { font-size: 18px; margin-bottom: 6px; letter-spacing: -.01em; }
-  .card p { color: var(--mute); font-size: 15px; }
+  section { padding: 72px 0; }
+  .eyebrow { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #c4b5fd; font-weight: 800; }
+  h2 { font-size: clamp(28px, 3.8vw, 44px); letter-spacing: -.03em; line-height: 1.12; margin: 10px 0 14px; font-weight: 850; }
+  .sub { color: var(--mute); font-size: 17px; max-width: 660px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 36px; }
+  .card { padding: 24px; border-radius: 18px; background: rgba(255,255,255,.035); border: 1px solid var(--line); }
+  .card .ico { font-size: 22px; margin-bottom: 10px; }
+  .card h3 { font-size: 17px; margin-bottom: 6px; }
+  .card p, .card li { color: var(--mute); font-size: 15px; }
+  .card ul { padding-left: 18px; display: grid; gap: 6px; }
 
-  /* pop-out showcase */
-  .show { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
-  .game { position: relative; aspect-ratio: 16/10; border-radius: 22px; overflow: hidden; border: 1px solid rgba(255,255,255,.08);
-    background: radial-gradient(circle at 70% 80%, #ff7a18 0, transparent 30%), radial-gradient(circle at 20% 30%, #1e3a8a 0, transparent 45%), linear-gradient(160deg, #0f172a, #1e1b4b 40%, #3b0764 70%, #7c2d12); }
-  .game::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 2px, transparent 2px 4px); }
-  .hud { position: absolute; left: 18px; bottom: 16px; font: 800 13px ui-monospace,monospace; color: #fff; opacity: .8; z-index: 2; }
-  .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%,-50%); z-index: 2; }
-  .cross::before, .cross::after { content: ""; position: absolute; background: #fff; opacity: .8; }
-  .cross::before { left: 10px; top: 0; width: 2px; height: 22px; } .cross::after { top: 10px; left: 0; height: 2px; width: 22px; }
-  .pop { position: absolute; right: 16px; top: 16px; width: 44%; height: 78%; z-index: 3; border-radius: 18px; padding: 10px; background: linear-gradient(160deg, rgba(145,70,255,.16), rgba(11,11,15,.5) 40%, rgba(255,0,51,.12)); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.16); display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; overflow: hidden; }
-  .pop .m { font-size: 12px; padding: 4px 6px; text-shadow: 0 1px 2px #000; position: relative; }
-  .pop .acts { position: absolute; right: 4px; top: 2px; display: none; gap: 3px; }
-  .pop .m:hover .acts, .pop .m.demo .acts { display: flex; }
-  .acts span { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
-  .ticks { list-style: none; padding: 0; margin-top: 26px; display: grid; gap: 12px; }
-  .ticks li { display: flex; gap: 12px; align-items: flex-start; color: var(--mute); }
-  .ticks li::before { content: "✓"; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #8b5cf6, #ff3366); }
-  kbd { font: 700 12px ui-monospace,monospace; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: #fff; }
+  /* pop-out */
+  .show { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .game { position: relative; aspect-ratio: 16/10; border-radius: 20px; overflow: hidden; border: 1px solid var(--line);
+    background: radial-gradient(circle at 70% 80%, #c2410c 0, transparent 30%), radial-gradient(circle at 20% 30%, #1e3a8a 0, transparent 45%), linear-gradient(160deg, #0f172a, #1e1b4b 40%, #3b0764 70%, #7c2d12); }
+  .hud { position: absolute; left: 16px; bottom: 14px; font: 800 12px ui-monospace,monospace; color: #fff; opacity: .85; }
+  .pop { position: absolute; right: 14px; top: 14px; width: 46%; height: 78%; border-radius: 16px; padding: 10px; background: rgba(11,11,15,.5); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.18); display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; overflow: hidden; }
+  .pop .m { font-size: 12px; padding: 3px 6px; text-shadow: 0 1px 2px #000; position: relative; }
+  .acts { display: flex; gap: 3px; margin-top: 4px; }
+  .acts span { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+  .ticks { list-style: none; padding: 0; margin-top: 22px; display: grid; gap: 12px; }
+  .ticks li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; color: var(--mute); }
+  .ticks li::before { content: "✓"; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #7c3aed, #e11d48); }
+  .note { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: rgba(245,158,11,.09); border: 1px solid rgba(245,158,11,.28); color: #fde68a; font-size: 14px; }
 
   /* steps */
-  .steps { display: grid; grid-template-columns: repeat(3,1fr); gap: 18px; margin-top: 44px; counter-reset: s; }
-  .step { padding: 28px; border-radius: 20px; border: 1px dashed rgba(255,255,255,.12); counter-increment: s; }
-  .step::before { content: counter(s); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; font-weight: 900; margin-bottom: 14px; background: rgba(139,92,246,.2); color: #c4b5fd; }
-  .step h3 { margin-bottom: 6px; }
-  .step p { color: var(--mute); font-size: 15px; }
+  .steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-top: 34px; counter-reset: s; }
+  .steps li { padding: 22px; border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,.025); counter-increment: s; }
+  .steps li::before { content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; font-weight: 900; margin-bottom: 12px; background: rgba(139,92,246,.22); color: #ddd6fe; }
+  .steps h3 { font-size: 16px; margin-bottom: 6px; }
+  .steps p { color: var(--mute); font-size: 14.5px; }
+  .time { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #c4b5fd; }
 
-  /* final cta */
-  .final { text-align: center; padding: 70px 30px; border-radius: 32px; background: radial-gradient(600px 300px at 50% 0%, rgba(217,70,239,.35), transparent), linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)); border: 1px solid rgba(255,255,255,.08); }
-  .final .sub { margin: 0 auto 30px; }
-  footer { padding: 40px 0 60px; color: #55556a; font-size: 13px; }
-  footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+  /* download */
+  .final { padding: 44px; border-radius: 28px; background: radial-gradient(600px 300px at 50% 0%, rgba(192,38,211,.28), transparent), rgba(255,255,255,.035); border: 1px solid var(--line); display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: start; }
+  .meta { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .meta th { text-align: left; color: var(--dim); font-weight: 600; padding: 7px 12px 7px 0; white-space: nowrap; vertical-align: top; }
+  .meta td { padding: 7px 0; color: #fff; }
+  .privacy { list-style: none; padding: 0; display: grid; gap: 8px; margin-top: 18px; font-size: 14px; color: var(--mute); }
+  .privacy li::before { content: "🔒 "; }
 
-  .reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
-  .reveal.in { opacity: 1; transform: none; }
-  .animate-hero { animation: heroIn .9s cubic-bezier(.2,.8,.2,1) both; }
-  @keyframes heroIn { from { opacity: 0; transform: translateY(24px); } }
-  .mock.animate-hero { animation-delay: .15s; }
+  /* tips */
+  .tips { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+  .tip { min-width: 150px; }
+  .tip-paypal { background: #003087; color: #fff; }
+  .tip-cashapp { background: #00a63e; color: #fff; }
+  .tip-venmo { background: #0074de; color: #fff; }
+  .tip:hover { filter: brightness(1.12); }
 
-  @media (max-width: 900px) {
-    .hero, .show { grid-template-columns: 1fr; }
-    .grid, .steps { grid-template-columns: 1fr; }
-    nav .links { display: none; }
-    .mock { transform: none; }
+  footer { padding: 36px 0 54px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+
+  @media (max-width: 960px) {
+    .hero, .show, .final { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr 1fr; }
   }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+  @media (max-width: 720px) {
+    .burger { display: inline-flex; }
+    .menu { display: none; position: absolute; top: 64px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 22px 16px; background: rgba(11,11,15,.97); border-bottom: 1px solid var(--line); }
+    .menu.open { display: flex; }
+    .menu a { padding: 12px 0; font-size: 16px; border-bottom: 1px solid var(--line); }
+    .menu .ctl { margin-top: 12px; justify-content: center; }
+    .grid, .steps { grid-template-columns: 1fr; }
+    .final { padding: 26px; }
+    .hero { padding-top: 36px; }
+    .feed { height: 240px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .aurora i, .m { animation: none !important; }
+    .btn { transition: none; }
+  }
 </style>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-<div class="grain" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
+<div class="aurora" aria-hidden="true"><i></i><i></i></div>
 
-<nav>
+<nav aria-label="Main">
   <div class="wrap">
-    <a href="#" class="logo" data-sfx="tick"><img src="favicon.svg" alt="" />Duostra</a>
-    <div class="links"><a href="#features" data-sfx="tick">Features</a><a href="#popout" data-sfx="tick">Pop-out chat</a><a href="#start" data-sfx="tick">Get started</a></div>
-    <button class="snd" id="snd" aria-pressed="false" title="Toggle sound effects">🔇 Sound</button>
-    <a class="btn btn-main" style="padding:10px 16px;font-size:14px" href="#download" data-sfx="pop">Download</a>
+    <a href="#" class="logo"><img src="favicon.svg" alt="" />Duostra</a>
+    <button class="ctl burger" id="burger" aria-expanded="false" aria-controls="menu">☰ Menu</button>
+    <div class="menu" id="menu">
+      <a href="#features">Features</a>
+      <a href="#needs">What you need</a>
+      <a href="#setup">Setup</a>
+      <a href="#limits">Limits</a>
+      <a href="#download">Download</a>
+      <button class="ctl" id="snd" aria-pressed="false" title="Turn interface sound effects on or off">🔇 Sounds off</button>
+    </div>
   </div>
 </nav>
 
-<main class="wrap">
+<main id="main" class="wrap">
   <header class="hero">
-    <div class="animate-hero">
-      <span class="pill"><b>FREE</b> Windows app · Twitch + YouTube</span>
-      <h1>Two platforms.<br /><span class="grad">One chat.</span></h1>
-      <p class="lead">Duostra merges your Twitch and YouTube chat, alerts, viewer counts, moderation and OBS controls into one beautiful dashboard — plus a see-through chat that floats over your game.</p>
+    <div>
+      <span class="pill"><b>FREE</b>Open source · Windows 10/11</span>
+      <h1>Keep up with <span class="grad">Twitch and YouTube chat</span> without leaving your game.</h1>
+      <p class="lead">If you stream to both at once, Duostra puts both chats in one window, lets you reply to either or both, and can float a see-through chat over your game so you don't miss anyone.</p>
       <div class="cta">
-        <a class="btn btn-main" href="#download" data-sfx="pop">⬇ Download for Windows</a>
-        <a class="btn btn-ghost" href="#features" data-sfx="tick">See features</a>
+        <a class="btn btn-main dl-btn" href="#download">⬇ Download for Windows</a>
+        <a class="btn btn-ghost" href="#setup">See what setup takes</a>
       </div>
-      <p class="fine">Windows 10/11 · Official Twitch &amp; YouTube APIs · Your data stays on your PC</p>
+      <ul class="facts" aria-label="Quick facts">
+        <li><b>Does</b>One chat for Twitch + YouTube, alerts, moderation, OBS controls</li>
+        <li><b>Setup</b>About 20–30 minutes, once: you create free Twitch and Google developer keys (step-by-step guide in the app)</li>
+        <li><b>Download</b><span id="hero-meta">v1.0.0 · 117 MB · open source on GitHub</span></li>
+      </ul>
     </div>
 
-    <div class="mock animate-hero" aria-label="Illustration of the Duostra unified chat">
-      <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">Duostra — Unified Chat</span></div>
-      <div class="tabs"><span class="tab on">ALL CHAT</span><span class="tab">TWITCH</span><span class="tab">YOUTUBE</span></div>
-      <div class="feed" id="feed"></div>
-      <div class="stats">
-        <div class="stat"><small>Twitch</small><strong id="tv">412</strong></div>
-        <div class="stat"><small>YouTube</small><strong id="yv">286</strong></div>
-        <div class="stat"><small>Combined</small><strong id="cv" class="grad">698</strong></div>
+    <figure>
+      <div class="mock" role="img" aria-label="Animated demo of the unified chat. Not real data.">
+        <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:6px">Unified Chat</span><span class="demo-tag">DEMO</span></div>
+        <div class="tabs"><span class="tab on">ALL CHAT</span><span class="tab">TWITCH</span><span class="tab">YOUTUBE</span></div>
+        <div class="feed" id="feed"></div>
+        <div class="stats">
+          <div class="stat"><small>Twitch</small><strong id="tv">14</strong></div>
+          <div class="stat"><small>YouTube</small><strong id="yv">6</strong></div>
+          <div class="stat"><small>Combined*</small><strong id="cv">20</strong></div>
+        </div>
       </div>
-      <div class="toast" id="toast"></div>
-      <span class="illus">illustration</span>
-    </div>
+      <figcaption class="caption">Demo with made-up messages. *Combined is the two platforms' counts added together, not unique viewers.</figcaption>
+    </figure>
   </header>
 
-  <div class="strip reveal">
-    <span><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#9146FF" d="M4.3 2L3 5.4V20h5v3h2.8l3-3h4.1L22 14.8V2H4.3zm15.8 11.9l-3.2 3.2h-5l-2.8 2.8v-2.8H5V3.9h15.1v10z"/></svg>Twitch</span>
-    <span><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#FF0033" d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8z"/><path fill="#fff" d="M9.6 15.6V8.4l6.3 3.6z"/></svg>YouTube</span>
-    <span>● OBS Studio</span>
-  </div>
-
-  <section id="features">
-    <div class="reveal"><div class="eyebrow">Everything in one place</div><h2>Stop alt-tabbing between chats.</h2><p class="sub">Built for creators who simulcast. Lightweight enough to run while you game and stream.</p></div>
+  <section id="features" aria-labelledby="f-h">
+    <div class="eyebrow">What it does</div>
+    <h2 id="f-h">Everything for two chats in one place.</h2>
+    <p class="sub">It's built to run alongside your game and OBS without getting in the way.</p>
     <div class="grid">
-      <div class="card reveal" data-sfx="hover"><div class="ico">💬</div><h3>Unified chat</h3><p>Twitch and YouTube in one feed, in order — emotes, badges, replies and Super Chats. Filter by platform instantly.</p></div>
-      <div class="card reveal" data-sfx="hover"><div class="ico">📣</div><h3>Reply to both</h3><p>Send to Twitch, YouTube or both at once, with delivery ticks per platform and one-click retry.</p></div>
-      <div class="card reveal" data-sfx="hover"><div class="ico">🔔</div><h3>Alerts that don't interrupt</h3><p>Follows, subs, raids, cheers, Super Chats and memberships — with sounds, colours and desktop notifications.</p></div>
-      <div class="card reveal" data-sfx="hover"><div class="ico">🛡️</div><h3>Moderation</h3><p>Delete, timeout and ban on each platform from one menu. Suspicious messages are flagged for you.</p></div>
-      <div class="card reveal" data-sfx="hover"><div class="ico">🎬</div><h3>OBS control</h3><p>Switch scenes, start/stop recording and streaming, watch bitrate and dropped frames. Includes an OBS dock and overlay.</p></div>
-      <div class="card reveal" data-sfx="hover"><div class="ico">📊</div><h3>Live stats</h3><p>Viewers per platform and combined, uptime, messages per minute and opt-in local chat history with CSV export.</p></div>
+      <div class="card"><div class="ico">💬</div><h3>Unified chat</h3><p>Twitch and YouTube messages in one feed, oldest to newest, with Twitch emotes, badges, replies and Super Chats. Filter to one platform at any time.</p></div>
+      <div class="card"><div class="ico">📣</div><h3>Reply to one or both</h3><p>Send to Twitch, YouTube or both. Each platform shows its own ✓ or error, and you can retry the one that failed.</p></div>
+      <div class="card"><div class="ico">🔔</div><h3>Alerts</h3><p>Follows, subs, raids, cheers and channel points on Twitch. Super Chats, Super Stickers and memberships on YouTube. Optional sounds and Windows notifications.</p></div>
+      <div class="card"><div class="ico">🛡️</div><h3>Moderation</h3><p>Delete messages, time out and ban on each platform. Duostra only shows the actions your account is allowed to take, and bans ask you to confirm first.</p></div>
+      <div class="card"><div class="ico">🎬</div><h3>OBS (optional)</h3><p>Switch scenes, start or stop recording and streaming, and see bitrate and dropped frames. Includes an OBS dock and an overlay browser source.</p></div>
+      <div class="card"><div class="ico">📊</div><h3>Stats & history</h3><p>Viewer counts, uptime and messages per minute. Chat history is off by default; if you turn it on, it's saved only on your PC and can be exported to CSV.</p></div>
     </div>
   </section>
 
-  <section id="popout">
+  <section id="popout" aria-labelledby="p-h">
     <div class="show">
-      <div class="game reveal" aria-label="Illustration of the pop-out chat over a game">
-        <div class="cross"></div><div class="hud">HP 100 · AMMO 30/90</div>
+      <div class="game" role="img" aria-label="Illustration of the pop-out chat floating over a game">
+        <div class="hud">HP 100 · AMMO 30/90</div>
         <div class="pop" id="pop"></div>
       </div>
-      <div class="reveal">
+      <div>
         <div class="eyebrow">Pop-out chat</div>
-        <h2>Read chat <span class="grad">without leaving the game.</span></h2>
-        <p class="sub">A transparent, rounded chat window that stays on top of borderless and fullscreen-optimized games.</p>
+        <h2 id="p-h">Read chat while you play.</h2>
+        <p class="sub">A see-through chat window with rounded corners that stays on top of your game.</p>
         <ul class="ticks">
-          <li><span>Open it anywhere with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></span></li>
-          <li><span>Hover a message to Mute, Kick or Ban — no alt-tab</span></li>
-          <li><span>Click-through mode with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> so your mouse stays in the game</span></li>
-          <li><span>Adjustable opacity, size and position — remembered between sessions</span></li>
+          <li><span>Open or hide it with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>. Drag it anywhere; it remembers its position and opacity.</span></li>
+          <li><span>Hover a message for <b>Mute</b> (10-minute timeout), <b>Kick</b> and <b>Ban</b>.</span></li>
+          <li><span>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> for click-through, so your mouse goes to the game underneath.</span></li>
         </ul>
+        <p class="note"><b>Neither Twitch nor YouTube has a real "kick".</b> Duostra's Kick button is a very short timeout (1 second on Twitch, 10 seconds on YouTube). It clears the person's messages, and they can chat again right away.</p>
+        <p class="note"><b>Your game needs to run in borderless or windowed mode.</b> Most modern "fullscreen" games already work this way on Windows 10/11. Games in true exclusive fullscreen draw over every window, so the pop-out can't appear on top of them.</p>
       </div>
     </div>
   </section>
 
-  <section id="start">
-    <div class="reveal"><div class="eyebrow">Up and running in minutes</div><h2>Three steps.</h2></div>
-    <div class="steps">
-      <div class="step reveal" data-sfx="hover"><h3>Install</h3><p>Download and run the installer. No accounts, no subscriptions.</p></div>
-      <div class="step reveal" data-sfx="hover"><h3>Connect</h3><p>Sign in with Twitch and YouTube through their official login pages. Tokens stay encrypted on your PC.</p></div>
-      <div class="step reveal" data-sfx="hover"><h3>Go live</h3><p>Stream like you always do. Duostra picks up chat, alerts and viewers automatically.</p></div>
+  <section id="needs" aria-labelledby="n-h">
+    <div class="eyebrow">Before you download</div>
+    <h2 id="n-h">What you need</h2>
+    <div class="grid">
+      <div class="card"><h3>💻 Computer</h3><ul><li>Windows 10 or 11, 64-bit</li><li>About 400 MB of disk space</li></ul></div>
+      <div class="card"><h3>👤 Accounts</h3><ul><li>Your Twitch account and/or the Google account that owns your YouTube channel</li><li>YouTube chat appears only while your YouTube stream is live</li></ul></div>
+      <div class="card"><h3>🔑 One-time setup</h3><ul><li>A free Twitch developer app (Client ID + Secret)</li><li>A free Google Cloud project with YouTube Data API v3 enabled</li><li>OBS 28 or newer, only if you want the OBS features</li></ul></div>
     </div>
   </section>
 
-  <section id="download">
-    <div class="final reveal">
-      <div class="eyebrow">Free download</div>
-      <h2>Bring your communities together.</h2>
-      <p class="sub">Duostra for Windows 10 &amp; 11 · 64-bit</p>
-      <a class="btn btn-main" id="dl" href="#" data-sfx="success" style="font-size:17px;padding:16px 28px">⬇ Download Duostra</a>
-      <p class="fine">Not affiliated with Twitch, YouTube or OBS Project. All trademarks belong to their owners.</p>
+  <section id="setup" aria-labelledby="s-h">
+    <div class="eyebrow">Honest setup</div>
+    <h2 id="s-h">About 20–30 minutes, once.</h2>
+    <p class="sub">Duostra connects to Twitch and YouTube with <b>your own</b> free developer keys, so there's no Duostra server between you and the platforms. That means a short one-time setup. The app walks you through it and shows the exact addresses to copy.</p>
+    <ol class="steps">
+      <li><h3>Install</h3><p>Run the installer. Windows may show a SmartScreen warning because the app isn't code-signed yet: click <i>More info</i>, then <i>Run anyway</i>.</p><span class="time">~2 min</span></li>
+      <li><h3>Create your Twitch key</h3><p>At dev.twitch.tv, register an app and paste in the redirect URL Duostra shows you. Copy the Client ID and Secret into Duostra.</p><span class="time">~5 min</span></li>
+      <li><h3>Create your Google key</h3><p>In Google Cloud, create a project, enable <i>YouTube Data API v3</i>, set up the sign-in (consent) screen, then create an OAuth client and paste its ID and secret into Duostra.</p><span class="time">~15 min</span></li>
+      <li><h3>Connect & go live</h3><p>Click Connect Twitch and Connect YouTube, then sign in on Twitch's and Google's own pages. Google will warn that the app is unverified, because it's your own app: click <i>Continue</i>.</p><span class="time">~2 min</span></li>
+    </ol>
+  </section>
+
+  <section id="limits" aria-labelledby="l-h">
+    <div class="eyebrow">Plain-language limits</div>
+    <h2 id="l-h">What the platforms don't allow</h2>
+    <div class="grid">
+      <div class="card"><h3>YouTube chat</h3><ul><li>Checked every ~8 seconds instead of instantly (Google's rules), so messages can arrive a few seconds late.</li><li>Google's free daily allowance covers roughly 4 hours of live chat. Each message you send uses more of it.</li><li>Custom channel emojis show as <code>:name:</code> text.</li></ul></div>
+      <div class="card"><h3>Moderation</h3><ul><li>No true kick anywhere. Kick is a short timeout.</li><li>YouTube moderation works only while your stream is live, and YouTube unbans have to be done in YouTube Studio.</li><li>Neither platform tells apps who is chatting for the first time.</li></ul></div>
+      <div class="card"><h3>Viewers & OBS</h3><ul><li>The combined viewer count adds the two platforms' numbers together. It doesn't count unique people.</li><li>YouTube sometimes hides the viewer count.</li><li>Multi-RTMP plugin outputs are shown when OBS exposes them, but Duostra never changes your OBS settings.</li></ul></div>
     </div>
+  </section>
+
+  <section id="download" aria-labelledby="d-h">
+    <div class="final">
+      <div>
+        <div class="eyebrow">Download</div>
+        <h2 id="d-h">Duostra for Windows</h2>
+        <p class="sub" id="dl-status">Checking for the latest release…</p>
+        <div class="cta">
+          <a class="btn btn-main dl-btn" id="dl" href="#download" aria-disabled="true">⬇ Download</a>
+          <a class="btn btn-ghost" id="src" href="https://github.com/milikski1/duostra" target="_blank" rel="noopener noreferrer">View source on GitHub ↗</a>
+        </div>
+        <ul class="privacy">
+          <li>There's no Duostra account and no Duostra server. The app talks only to Twitch, Google/YouTube and your own OBS.</li>
+          <li>Your sign-in tokens and keys stay on your PC, encrypted with Windows' built-in protection.</li>
+          <li>Chat history is off unless you turn it on, and then it's stored only on your PC.</li>
+        </ul>
+      </div>
+      <table class="meta" aria-label="Release details">
+        <tr><th scope="row">Version</th><td id="m-ver">1.0.0</td></tr>
+        <tr><th scope="row">Released</th><td id="m-date">December 19, 2026</td></tr>
+        <tr><th scope="row">File</th><td id="m-file">Duostra-Setup.exe · 117 MB</td></tr>
+        <tr><th scope="row">SHA-256</th><td><code id="m-sha"></code></td></tr>
+        <tr><th scope="row">Signed</th><td>Not code-signed yet (expect a SmartScreen warning)</td></tr>
+        <tr><th scope="row">License</th><td>Source code public on GitHub</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="support" aria-labelledby="t-h" hidden>
+    <div class="eyebrow">Support the creator</div>
+    <h2 id="t-h">Enjoying Duostra?</h2>
+    <p class="sub">Duostra is free. If it helps your stream, you can leave a tip. Tips are completely optional, and payment happens on PayPal's, Cash App's or Venmo's own site. This page never asks for payment details.</p>
+    <div class="tips" id="tips"></div>
   </section>
 </main>
 
-<footer><div class="wrap"><span>© <span id="yr"></span> Duostra</span><span>Made for simulcasters</span></div></footer>
+<footer><div class="wrap"><span>© <span id="yr"></span> Duostra · Not affiliated with Twitch, YouTube/Google or the OBS Project.</span><a href="https://github.com/milikski1/duostra" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></footer>
 
 <script>
-  // ---- set this to your installer link (e.g. a GitHub Release asset) ----
-  const DOWNLOAD_URL = 'https://github.com/YOUR-NAME/duostra/releases/latest/download/Duostra-Setup.exe';
-  document.getElementById('dl').href = DOWNLOAD_URL;
-  document.getElementById('yr').textContent = new Date().getFullYear();
+  // ======================= CONFIGURE HERE =======================
+  const CONFIG = {
+    repo: 'milikski1/duostra',               // GitHub owner/repo for releases
+    asset: 'Duostra-Setup.exe',              // installer file name in the GitHub Release
+    version: '1.0.0', released: '2026-12-19', sizeMB: 117.4,
+    sha256: 'B334E110BB48F44A158A9322D299FE18F604BF5CD40B9C010D6CD1302AC1DBDA',
+    // Tip links. Leave '' to hide a button (the section hides if all are empty). Fill in your own:
+    tips: {
+      paypal: '',   // e.g. https://paypal.me/YOURNAME
+      cashapp: '',  // e.g. https://cash.app/$YOURTAG
+      venmo: ''     // e.g. https://venmo.com/u/YOURNAME
+    }
+  };
+  // ==============================================================
 
-  // ---------- sound effects (WebAudio synth, off until the visitor turns it on) ----------
+  const $ = id => document.getElementById(id);
+  $('yr').textContent = new Date().getFullYear();
+  $('m-sha').textContent = CONFIG.sha256;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- mobile menu ----------
+  const burger = $('burger'), menu = $('menu');
+  burger.addEventListener('click', () => { const o = menu.classList.toggle('open'); burger.setAttribute('aria-expanded', o); });
+  menu.addEventListener('click', e => { if (e.target.tagName === 'A') { menu.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { menu.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); burger.focus(); } });
+
+  // ---------- download: only link the installer if the GitHub Release really has it ----------
+  const directUrl = `https://github.com/${CONFIG.repo}/releases/latest/download/${CONFIG.asset}`;
+  const releasesUrl = `https://github.com/${CONFIG.repo}/releases`;
+  const fmtDate = d => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  function setDownload(available, info = {}) {
+    document.querySelectorAll('.dl-btn').forEach(b => {
+      if (available) { b.href = directUrl; b.removeAttribute('aria-disabled'); b.textContent = `⬇ Download v${info.version || CONFIG.version} (${info.size || CONFIG.sizeMB} MB)`; }
+      else if (b.id === 'dl') { b.href = releasesUrl; b.target = '_blank'; b.rel = 'noopener noreferrer'; b.removeAttribute('aria-disabled'); b.textContent = '⏳ Coming soon: watch for the release on GitHub ↗'; }
+    });
+    $('dl-status').textContent = available
+      ? 'Free download from GitHub Releases. Windows 10/11, 64-bit.'
+      : 'The first public release hasn\'t been published yet. You can watch the GitHub repository to be notified, or build it from source.';
+    if (available && info.version) { $('m-ver').textContent = info.version; $('hero-meta').textContent = `v${info.version} · ${info.size} MB · open source on GitHub`; }
+    if (available && info.date) $('m-date').textContent = fmtDate(info.date);
+    if (available && info.size) $('m-file').textContent = `${CONFIG.asset} · ${info.size} MB`;
+  }
+  fetch(`https://api.github.com/repos/${CONFIG.repo}/releases/latest`)
+    .then(r => r.status === 404 ? null : r.ok ? r.json() : Promise.reject(r.status))
+    .then(rel => {
+      const a = rel?.assets?.find(x => x.name === CONFIG.asset);
+      if (!a) return setDownload(false);
+      setDownload(true, { version: rel.tag_name.replace(/^v/, ''), date: rel.published_at, size: (a.size / 1048576).toFixed(1) });
+    })
+    .catch(() => setDownload(true)); // GitHub API unreachable/rate-limited: fall back to the direct link with built-in details
+
+  // ---------- tips: only https links to the expected provider are shown ----------
+  const PROVIDERS = { paypal: ['PayPal', /^https:\/\/(www\.)?paypal\.(me|com)\//], cashapp: ['Cash App', /^https:\/\/cash\.app\//], venmo: ['Venmo', /^https:\/\/(account\.)?venmo\.com\//] };
+  let shown = 0;
+  for (const [k, [label, re]] of Object.entries(PROVIDERS)) {
+    const url = (CONFIG.tips[k] || '').trim();
+    if (!re.test(url)) continue;
+    const a = document.createElement('a');
+    a.className = `btn tip tip-${k}`; a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = `Tip with ${label} ↗`;
+    $('tips').append(a); shown++;
+  }
+  if (shown) $('support').hidden = false;
+
+  // ---------- optional sound effects (off by default) ----------
   let ctx = null, on = localStorage.getItem('duo_sfx') === '1';
-  const sndBtn = document.getElementById('snd');
-  const paint = () => { sndBtn.setAttribute('aria-pressed', on); sndBtn.textContent = on ? '🔊 Sound' : '🔇 Sound'; };
+  const snd = $('snd');
+  const paint = () => { snd.setAttribute('aria-pressed', on); snd.textContent = on ? '🔊 Sounds on' : '🔇 Sounds off'; };
   paint();
-  function tone(freq, start, dur, type = 'sine', vol = .15, slideTo) {
+  function tone(f, start, dur, type = 'sine', vol = .12, to) {
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + start;
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + .02);
   }
-  const SFX = {
-    tick: () => tone(1800, 0, .04, 'triangle', .05),
-    hover: () => tone(660, 0, .09, 'sine', .04, 990),
-    pop: () => { tone(520, 0, .12, 'triangle', .14, 1040); tone(1560, .05, .08, 'sine', .05); },
-    success: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .07, .3, 'triangle', .12)),
-    msg: p => p === 'yt' ? tone(880, 0, .07, 'sine', .035) : tone(740, 0, .07, 'sine', .035),
-    alert: () => { tone(988, 0, .14, 'square', .05); tone(1319, .09, .3, 'square', .05); tone(1976, .18, .4, 'sine', .06); },
-    on: () => { tone(440, 0, .1, 'sine', .1, 880); tone(880, .08, .18, 'sine', .08, 1320); }
-  };
-  function sfx(name, arg) { if (!on) return; ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume(); SFX[name]?.(arg); }
-  sndBtn.addEventListener('click', () => { on = !on; localStorage.setItem('duo_sfx', on ? '1' : '0'); paint(); sfx('on'); });
-  document.querySelectorAll('[data-sfx]').forEach(el => {
-    const n = el.dataset.sfx;
-    if (n === 'hover') el.addEventListener('mouseenter', () => sfx('hover'));
-    else { el.addEventListener('mouseenter', () => sfx('tick')); el.addEventListener('click', () => sfx(n)); }
-  });
+  const SFX = { click: () => tone(520, 0, .12, 'triangle', .12, 1040), msg: () => tone(800, 0, .07, 'sine', .03), on: () => { tone(440, 0, .1, 'sine', .1, 880); tone(880, .08, .16, 'sine', .07, 1320); } };
+  const sfx = n => { if (!on) return; ctx ||= new AudioContext(); ctx.resume(); SFX[n](); };
+  snd.addEventListener('click', () => { on = !on; localStorage.setItem('duo_sfx', on ? '1' : '0'); paint(); sfx('on'); });
+  document.querySelectorAll('.btn').forEach(b => b.addEventListener('click', () => sfx('click')));
 
-  // ---------- card spotlight ----------
-  document.querySelectorAll('.card').forEach(c => c.addEventListener('pointermove', e => {
-    const r = c.getBoundingClientRect(); c.style.setProperty('--x', `${e.clientX - r.left}px`); c.style.setProperty('--y', `${e.clientY - r.top}px`);
-  }));
-
-  // ---------- reveal on scroll ----------
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
-  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-
-  // ---------- illustrative demo chat (marketing animation, not live data) ----------
-  const TW = '<svg class="ic" viewBox="0 0 24 24"><path fill="#9146FF" d="M4.3 2L3 5.4V20h5v3h2.8l3-3h4.1L22 14.8V2H4.3zm15.8 11.9l-3.2 3.2h-5l-2.8 2.8v-2.8H5V3.9h15.1v10z"/></svg>';
-  const YT = '<svg class="ic" viewBox="0 0 24 24"><path fill="#FF0033" d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8z"/><path fill="#fff" d="M9.6 15.6V8.4l6.3 3.6z"/></svg>';
+  // ---------- demo chat (made-up messages, clearly labelled DEMO) ----------
+  const TW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146FF" d="M4.3 2L3 5.4V20h5v3h2.8l3-3h4.1L22 14.8V2H4.3zm15.8 11.9l-3.2 3.2h-5l-2.8 2.8v-2.8H5V3.9h15.1v10z"/></svg>';
+  const YT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#FF0033" d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8z"/><path fill="#fff" d="M9.6 15.6V8.4l6.3 3.6z"/></svg>';
   const DEMO = [
-    ['tw', 'pixelpanda', '#a78bfa', 'that clutch was insane 🔥'],
-    ['yt', 'Maya R.', '#fb7185', 'watching from YouTube! hi everyone'],
-    ['tw', 'nightowl_gg', '#60a5fa', 'GG GG GG'],
-    ['yt', 'Leo Santos', '#fb7185', 'how long have you been streaming today?', '$5.00'],
-    ['tw', 'kitsune', '#34d399', 'first time here, love the vibes'],
-    ['yt', 'Priya', '#fb7185', 'both chats in one place is so clean'],
-    ['tw', 'tankmode', '#f472b6', '', '500 bits'],
-    ['tw', 'lunarfox', '#fbbf24', 'can you do the challenge run next?'],
-    ['yt', 'Daniel K', '#fb7185', 'subscribed 🙌']
+    ['tw', 'pixelpanda', '#c4b5fd', 'that clutch was insane 🔥'],
+    ['yt', 'Maya R.', '#fda4af', 'hi from YouTube!'],
+    ['tw', 'nightowl_gg', '#93c5fd', 'gg'],
+    ['yt', 'Leo S.', '#fda4af', 'how long are you streaming today?', '$2.00'],
+    ['tw', 'kitsune', '#6ee7b7', 'first time here, love the vibes'],
+    ['yt', 'Priya', '#fda4af', 'what game is next?'],
+    ['tw', 'lunarfox', '#fcd34d', 'can you try the hard mode run?']
   ];
-  const ALERTS = [['tw', '#9146ff', '💜 <b>nightowl_gg</b> subscribed · Tier 1'], ['yt', '#ff0033', '⭐ <b>Leo Santos</b> · Super Chat $5.00'], ['tw', '#9146ff', '🚀 <b>coolraider</b> raided with 42 viewers']];
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  function row([p, n, c, t, paid], small) {
+  const row = ([p, n, c, t, paid], acts) => {
     const d = document.createElement('div');
-    d.className = 'm' + (paid ? (p === 'yt' ? ' paid' : ' cheer') : '');
-    d.innerHTML = (p === 'tw' ? TW : YT) + `<span>${paid ? `<span class="amt">${paid}</span>` : ''}<b style="color:${c}">${esc(n)}</b><span style="color:#6b6b7e">: </span>${esc(t)}</span>` +
-      (small ? '<span class="acts"><span style="background:#f59e0b55">Mute</span><span style="background:#0ea5e955">Kick</span><span style="background:#ef444466">Ban</span></span>' : '');
+    d.className = 'm' + (paid ? ' paid' : '');
+    d.innerHTML = (p === 'tw' ? TW : YT) + `<span>${paid ? `<span class="amt">${paid}</span>` : ''}<b style="color:${c}">${esc(n)}</b>: ${esc(t)}` +
+      (acts ? '<span class="acts"><span style="background:#b4530955">Mute</span><span style="background:#0369a155" title="Short timeout">Kick</span><span style="background:#b91c1c66">Ban</span></span>' : '') + '</span>';
     return d;
+  };
+  const feed = $('feed'), pop = $('pop');
+  DEMO.slice(0, 5).forEach((d, i) => { feed.append(row(d)); pop.append(row(d, i === 3)); });
+  if (!reduce) {
+    let i = 5, tv = 14, yv = 6;
+    setInterval(() => {
+      if (document.hidden) return;
+      const d = DEMO[i++ % DEMO.length];
+      feed.append(row(d)); if (feed.children.length > 9) feed.firstChild.remove();
+      pop.append(row(d)); if (pop.children.length > 6) pop.firstChild.remove();
+      tv = Math.max(8, tv + Math.round(Math.random() * 2 - 1)); yv = Math.max(3, yv + Math.round(Math.random() * 2 - 1));
+      $('tv').textContent = tv; $('yv').textContent = yv; $('cv').textContent = tv + yv;
+      sfx('msg');
+    }, 2200);
   }
-  const feed = document.getElementById('feed'), pop = document.getElementById('pop'), toast = document.getElementById('toast');
-  let i = 0, tv = 412, yv = 286;
-  const visible = el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
-  setInterval(() => {
-    const d = DEMO[i % DEMO.length];
-    feed.append(row(d)); if (feed.children.length > 9) feed.firstChild.remove();
-    const pr = row(d, true); if (i % 5 === 2) pr.classList.add('demo'); pop.append(pr); if (pop.children.length > 8) pop.firstChild.remove();
-    if (visible(feed)) sfx('msg', d[0]);
-    tv += Math.round(Math.random() * 6 - 2); yv += Math.round(Math.random() * 6 - 2);
-    document.getElementById('tv').textContent = tv; document.getElementById('yv').textContent = yv; document.getElementById('cv').textContent = tv + yv;
-    if (i % 6 === 3) {
-      const [, c, html] = ALERTS[(i / 6 | 0) % ALERTS.length];
-      toast.style.setProperty('--c', c); toast.innerHTML = html; toast.classList.add('show');
-      if (visible(feed)) sfx('alert');
-      setTimeout(() => toast.classList.remove('show'), 2600);
-    }
-    i++;
-  }, 1400);
 </script>
 </body>
 </html>
