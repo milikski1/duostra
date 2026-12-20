@@ -181,16 +181,16 @@
   <header class="hero">
     <div>
       <span class="pill"><b>FREE</b>Open source · Windows 10/11</span>
-      <h1>Keep up with <span class="grad">Twitch and YouTube chat</span> without leaving your game.</h1>
-      <p class="lead">If you stream to both at once, Duostra puts both chats in one window, lets you reply to either or both, and can float a see-through chat over your game so you don't miss anyone.</p>
+      <h1>Both chats. <span class="grad">One window.</span> Even mid&#8209;game.</h1>
+      <p class="lead">Read and reply to Twitch and YouTube chat together, with a see-through chat that floats over your game.</p>
       <div class="cta">
         <a class="btn btn-main dl-btn" href="#download">⬇ Download for Windows</a>
-        <a class="btn btn-ghost" href="#setup">See what setup takes</a>
+        <a class="btn btn-ghost" href="#setup">Setup guide</a>
       </div>
       <ul class="facts" aria-label="Quick facts">
-        <li><b>Does</b>One chat for Twitch + YouTube, alerts, moderation, OBS controls</li>
-        <li><b>Setup</b>About 20–30 minutes, once: you create free Twitch and Google developer keys (step-by-step guide in the app)</li>
-        <li><b>Download</b><span id="hero-meta">v1.0.0 · 117 MB · open source on GitHub</span></li>
+        <li><b>Setup</b><span>~25 min, once (free Twitch + Google keys) · <a href="#setup">how</a></span></li>
+        <li><b>Cost</b><span>Free, open source</span></li>
+        <li><b>Status</b><span id="hero-meta">Checking GitHub…</span></li>
       </ul>
     </div>
 
@@ -220,6 +220,16 @@
       <div class="card"><div class="ico">🛡️</div><h3>Moderation</h3><p>Delete messages, time out and ban on each platform. Duostra only shows the actions your account is allowed to take, and bans ask you to confirm first.</p></div>
       <div class="card"><div class="ico">🎬</div><h3>OBS (optional)</h3><p>Switch scenes, start or stop recording and streaming, and see bitrate and dropped frames. Includes an OBS dock and an overlay browser source.</p></div>
       <div class="card"><div class="ico">📊</div><h3>Stats & history</h3><p>Viewer counts, uptime and messages per minute. Chat history is off by default; if you turn it on, it's saved only on your PC and can be exported to CSV.</p></div>
+    </div>
+  </section>
+
+  <!-- Real screenshots: drop dashboard.png / popout.png into website/screenshots/. Section stays hidden until one loads. -->
+  <section id="shots" aria-labelledby="sh-h" hidden>
+    <div class="eyebrow">The real app</div>
+    <h2 id="sh-h">What it looks like</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <figure class="card shot"><img src="screenshots/dashboard.png" alt="Duostra dashboard with unified Twitch and YouTube chat" loading="lazy" style="width:100%;border-radius:12px" /><figcaption class="caption">Dashboard</figcaption></figure>
+      <figure class="card shot"><img src="screenshots/popout.png" alt="Duostra pop-out chat over a game" loading="lazy" style="width:100%;border-radius:12px" /><figcaption class="caption">Pop-out chat over a game</figcaption></figure>
     </div>
   </section>
 
@@ -292,11 +302,11 @@
           <li>Chat history is off unless you turn it on, and then it's stored only on your PC.</li>
         </ul>
       </div>
-      <table class="meta" aria-label="Release details">
-        <tr><th scope="row">Version</th><td id="m-ver">1.0.0</td></tr>
-        <tr><th scope="row">Released</th><td id="m-date">December 19, 2026</td></tr>
-        <tr><th scope="row">File</th><td id="m-file">Duostra-Setup.exe · 117 MB</td></tr>
-        <tr><th scope="row">SHA-256</th><td><code id="m-sha"></code></td></tr>
+      <table class="meta" id="details" aria-label="Release details" hidden>
+        <tr><th scope="row">Version</th><td id="m-ver"></td></tr>
+        <tr><th scope="row">Released</th><td id="m-date"></td></tr>
+        <tr><th scope="row">File</th><td id="m-file"></td></tr>
+        <tr id="sha-row" hidden><th scope="row">SHA-256</th><td><code id="m-sha"></code></td></tr>
         <tr><th scope="row">Signed</th><td>Not code-signed yet (expect a SmartScreen warning)</td></tr>
         <tr><th scope="row">License</th><td>Source code public on GitHub</td></tr>
       </table>
@@ -318,8 +328,7 @@
   const CONFIG = {
     repo: 'milikski1/duostra',               // GitHub owner/repo for releases
     asset: 'Duostra-Setup.exe',              // installer file name in the GitHub Release
-    version: '1.0.0', released: '2026-12-19', sizeMB: 117.4,
-    sha256: 'B334E110BB48F44A158A9322D299FE18F604BF5CD40B9C010D6CD1302AC1DBDA',
+    // Version, date, size and SHA-256 are read live from the GitHub Release, so they always match the offered file.
     // Tip links. Leave '' to hide a button (the section hides if all are empty). Fill in your own:
     tips: {
       paypal: '',   // e.g. https://paypal.me/YOURNAME
@@ -331,7 +340,6 @@
 
   const $ = id => document.getElementById(id);
   $('yr').textContent = new Date().getFullYear();
-  $('m-sha').textContent = CONFIG.sha256;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- mobile menu ----------
@@ -344,26 +352,37 @@
   const directUrl = `https://github.com/${CONFIG.repo}/releases/latest/download/${CONFIG.asset}`;
   const releasesUrl = `https://github.com/${CONFIG.repo}/releases`;
   const fmtDate = d => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  function setDownload(available, info = {}) {
+  // state: 'ok' = release + asset confirmed, 'none' = no release yet, 'unknown' = GitHub API unreachable/rate-limited
+  function setDownload(state, info = {}) {
+    const ext = b => { b.href = releasesUrl; b.target = '_blank'; b.rel = 'noopener noreferrer'; };
     document.querySelectorAll('.dl-btn').forEach(b => {
-      if (available) { b.href = directUrl; b.removeAttribute('aria-disabled'); b.textContent = `⬇ Download v${info.version || CONFIG.version} (${info.size || CONFIG.sizeMB} MB)`; }
-      else if (b.id === 'dl') { b.href = releasesUrl; b.target = '_blank'; b.rel = 'noopener noreferrer'; b.removeAttribute('aria-disabled'); b.textContent = '⏳ Coming soon: watch for the release on GitHub ↗'; }
+      b.removeAttribute('aria-disabled');
+      if (state === 'ok') { b.href = directUrl; b.removeAttribute('target'); b.textContent = `⬇ Download v${info.version} (${info.size} MB)`; }
+      else if (state === 'none') { ext(b); b.textContent = '⏳ Coming soon: watch on GitHub ↗'; }
+      else { ext(b); b.textContent = '⬇ Get it on GitHub Releases ↗'; } // never guess a direct link we couldn't confirm
     });
-    $('dl-status').textContent = available
-      ? 'Free download from GitHub Releases. Windows 10/11, 64-bit.'
-      : 'The first public release hasn\'t been published yet. You can watch the GitHub repository to be notified, or build it from source.';
-    if (available && info.version) { $('m-ver').textContent = info.version; $('hero-meta').textContent = `v${info.version} · ${info.size} MB · open source on GitHub`; }
-    if (available && info.date) $('m-date').textContent = fmtDate(info.date);
-    if (available && info.size) $('m-file').textContent = `${CONFIG.asset} · ${info.size} MB`;
+    $('dl-status').textContent = state === 'ok' ? 'Free download from GitHub Releases. Windows 10/11, 64-bit.'
+      : state === 'none' ? 'The first public release hasn\'t been published yet. Watch the GitHub repository to be notified.'
+      : 'Couldn\'t reach GitHub to confirm the latest release. Open GitHub Releases to download it and see its details.';
+    $('hero-meta').textContent = state === 'ok' ? `v${info.version} · ${info.size} MB · ready to download` : state === 'none' ? 'Coming soon' : 'On GitHub Releases';
+    $('details').hidden = state !== 'ok';
+    if (state !== 'ok') return;
+    $('m-ver').textContent = info.version;
+    $('m-date').textContent = fmtDate(info.date);
+    $('m-file').textContent = `${CONFIG.asset} · ${info.size} MB`;
+    // Checksum only when GitHub reports it for this exact asset.
+    $('sha-row').hidden = !info.sha;
+    $('m-sha').textContent = info.sha || '';
   }
   fetch(`https://api.github.com/repos/${CONFIG.repo}/releases/latest`)
     .then(r => r.status === 404 ? null : r.ok ? r.json() : Promise.reject(r.status))
     .then(rel => {
       const a = rel?.assets?.find(x => x.name === CONFIG.asset);
-      if (!a) return setDownload(false);
-      setDownload(true, { version: rel.tag_name.replace(/^v/, ''), date: rel.published_at, size: (a.size / 1048576).toFixed(1) });
+      if (!a) return setDownload('none');
+      const sha = /^sha256:[0-9a-f]{64}$/i.test(a.digest || '') ? a.digest.slice(7).toUpperCase() : '';
+      setDownload('ok', { version: rel.tag_name.replace(/^v/, ''), date: rel.published_at, size: (a.size / 1048576).toFixed(1), sha });
     })
-    .catch(() => setDownload(true)); // GitHub API unreachable/rate-limited: fall back to the direct link with built-in details
+    .catch(() => setDownload('unknown'));
 
   // ---------- tips: only https links to the expected provider are shown ----------
   const PROVIDERS = { paypal: ['PayPal', /^https:\/\/(www\.)?paypal\.(me|com)\//], cashapp: ['Cash App', /^https:\/\/cash\.app\//], venmo: ['Venmo', /^https:\/\/(account\.)?venmo\.com\//] };
@@ -377,6 +396,16 @@
     $('tips').append(a); shown++;
   }
   if (shown) $('support').hidden = false;
+
+  // ---------- screenshots: show only the ones that exist ----------
+  document.querySelectorAll('.shot img').forEach(img => {
+    const fig = img.closest('figure');
+    fig.hidden = true;
+    const ok = () => { fig.hidden = false; $('shots').hidden = false; };
+    img.addEventListener('load', ok); img.addEventListener('error', () => fig.remove());
+    img.loading = 'eager'; // lazy images inside a hidden section would never load
+    if (img.complete && img.naturalWidth) ok();
+  });
 
   // ---------- optional sound effects (off by default) ----------
   let ctx = null, on = localStorage.getItem('duo_sfx') === '1';
