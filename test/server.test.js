@@ -108,7 +108,7 @@ test('update routes: 404 without the desktop updater; 409 until ready; install w
     assert.equal((await (await fetch(`${b2}/api/state`, { headers: { cookie: c2 } })).json()).update.version, '9.9.9');
     assert.equal((await fetch(`${b2}/api/update/install`, { method: 'POST', headers: h2 })).status, 200);
     assert.equal(installed, 1);
-    assert.equal((await fetch(`${b2}/api/update/install`, { method: 'POST', headers: { cookie: c2 } })).status, 403); // no Origin: CSRF guard
+    assert.equal((await fetch(`${b2}/api/update/install`, { method: 'POST', headers: { cookie: c2, origin: 'https://evil.example' } })).status, 403); // CSRF guard
   } finally { await s2.close(); }
 });
 

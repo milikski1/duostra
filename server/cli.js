@@ -1,12 +1,12 @@
 // Standalone (no desktop app) entry: `npm start`. Tokens stored unencrypted here; the desktop app encrypts them with Windows DPAPI.
 import path from 'node:path';
 import os from 'node:os';
-import fs from 'node:fs';
 import { startServer } from './index.js';
+import { migrateLegacy } from './migrate.js';
 
 const base = process.env.APPDATA || os.homedir();
-const legacy = path.join(base, 'StreamFusion'); // pre-rename data folder
-const dataDir = process.env.DUOSTRA_DATA || (fs.existsSync(path.join(legacy, 'secrets.bin')) && !fs.existsSync(path.join(base, 'Duostra', 'secrets.bin')) ? legacy : path.join(base, 'Duostra'));
+const dataDir = process.env.DUOSTRA_DATA || path.join(base, 'Duostra');
+if (!process.env.DUOSTRA_DATA) migrateLegacy(path.join(base, 'StreamFusion'), dataDir); // one-time copy of pre-rename data
 const s = await startServer({ dataDir });
 console.log(`\nDuostra running at ${s.url}`);
 console.log(`Open this one-time pairing link (valid 10 min):\n  ${s.url}/pair?code=${s.auth.createPairCode()}\n`);

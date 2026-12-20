@@ -5,18 +5,19 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../server/index.js';
+import { migrateLegacy } from '../server/migrate.js';
 import updaterPkg from 'electron-updater';
 const { autoUpdater } = updaterPkg;
 const GRACE_MS = 48 * 3600e3; // a downloaded update installs itself after 2 days if the user hasn't restarted
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-if (!app.requestSingleInstanceLock()) app.quit();
+// A second launch only brings the running window forward; it must not touch data or start a server.
+const primary = app.requestSingleInstanceLock();
+if (!primary) app.quit();
 
-// Renamed from StreamFusion: keep using the old data folder if it exists, so connected accounts survive.
-const legacy = path.join(app.getPath('appData'), 'StreamFusion');
-// (Electron creates the new folder itself, so test for our secrets file, not the folder.)
-if (fs.existsSync(path.join(legacy, 'secrets.bin')) && !fs.existsSync(path.join(app.getPath('userData'), 'secrets.bin'))) app.setPath('userData', legacy);
+// Data always lives in %APPDATA%\Duostra. Data from before the rename is copied in once (see migrate.js).
 const dataDir = app.getPath('userData');
+if (primary) migrateLegacy(path.join(app.getPath('appData'), 'StreamFusion'), dataDir);
 const prefsFile = path.join(dataDir, 'window.json');
 const prefs = Object.assign({ width: 1440, height: 900, alwaysOnTop: false, minimizeToTray: true }, readJson(prefsFile));
 const savePrefs = () => fs.writeFileSync(prefsFile, JSON.stringify(prefs));
@@ -26,6 +27,7 @@ let upd = { state: app.isPackaged ? 'idle' : 'dev', current: app.getVersion(), v
 app.on('second-instance', () => show());
 
 app.whenReady().then(async () => {
+  if (!primary) return;
   const secretBox = safeStorage.isEncryptionAvailable() ? { encrypt: s => safeStorage.encryptString(s), decrypt: b => safeStorage.decryptString(b) } : null;
   try { server = await startServer({ dataDir, secretBox, updater: { state: () => upd, install: installUpdate, check: checkUpdate } }); }
   catch (e) {
