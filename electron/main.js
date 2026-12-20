@@ -5,6 +5,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../server/index.js';
+import updaterPkg from 'electron-updater';
+const { autoUpdater } = updaterPkg;
+const GRACE_MS = 48 * 3600e3; // a downloaded update installs itself after 2 days if the user hasn't restarted
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -18,12 +21,13 @@ const prefsFile = path.join(dataDir, 'window.json');
 const prefs = Object.assign({ width: 1440, height: 900, alwaysOnTop: false, minimizeToTray: true }, readJson(prefsFile));
 const savePrefs = () => fs.writeFileSync(prefsFile, JSON.stringify(prefs));
 let win, tray, server, popout = null, clickThrough = false, quitting = false;
+let upd = { state: app.isPackaged ? 'idle' : 'dev', current: app.getVersion(), version: null, percent: 0, deadline: null, error: null };
 
 app.on('second-instance', () => show());
 
 app.whenReady().then(async () => {
   const secretBox = safeStorage.isEncryptionAvailable() ? { encrypt: s => safeStorage.encryptString(s), decrypt: b => safeStorage.decryptString(b) } : null;
-  try { server = await startServer({ dataDir, secretBox }); }
+  try { server = await startServer({ dataDir, secretBox, updater: { state: () => upd, install: installUpdate, check: checkUpdate } }); }
   catch (e) {
     const { dialog } = await import('electron');
     dialog.showErrorBox('Duostra', e.code === 'EADDRINUSE' ? 'Port 4848 is already in use. Is Duostra already running (e.g. via npm start)?' : String(e.stack || e));
@@ -87,7 +91,37 @@ app.whenReady().then(async () => {
     popout.setFocusable(!clickThrough); // never steal focus (which can minimize a fullscreen game) while in click-through
     popout.setOpacity(clickThrough ? 0.85 : 1);
   });
+  setupUpdater();
 });
+
+// ---- in-app updates from GitHub Releases (needs latest.yml uploaded with each release) ----
+function setUpd(p) { upd = { ...upd, ...p }; server?.hub.broadcast('update', upd); }
+function isLive() {
+  const st = server.hub.snapshot('full').stats;
+  return !!(server.obs.state.streaming || server.obs.state.recording || st.twitch?.live || st.youtube?.live);
+}
+function checkUpdate() { if (app.isPackaged && upd.state !== 'ready' && upd.state !== 'downloading') { setUpd({ state: 'checking', error: null }); autoUpdater.checkForUpdates().catch(e => setUpd({ state: 'error', error: String(e.message || e).slice(0, 200) })); } }
+function installUpdate() { if (upd.state !== 'ready') return false; quitting = true; setImmediate(() => autoUpdater.quitAndInstall(true, true)); return true; }
+function setupUpdater() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true; // quitting normally also installs a downloaded update
+  autoUpdater.on('update-not-available', () => setUpd({ state: 'current' }));
+  autoUpdater.on('update-available', i => setUpd({ state: 'downloading', version: i.version, percent: 0 }));
+  autoUpdater.on('download-progress', p => setUpd({ state: 'downloading', percent: Math.round(p.percent) }));
+  autoUpdater.on('update-downloaded', i => {
+    // Remember when this version was first ready, so restarting the app doesn't reset the 2-day clock.
+    const f = path.join(dataDir, 'update.json'), rec = readJson(f);
+    const first = rec.version === i.version && rec.firstReady ? rec.firstReady : Date.now();
+    fs.writeFileSync(f, JSON.stringify({ version: i.version, firstReady: first }));
+    setUpd({ state: 'ready', version: i.version, percent: 100, deadline: first + GRACE_MS });
+  });
+  autoUpdater.on('error', e => setUpd({ state: 'error', error: String(e?.message || e).slice(0, 200) }));
+  checkUpdate();
+  setInterval(checkUpdate, 4 * 3600e3);
+  // Past the deadline: install, but never while live or recording.
+  setInterval(() => { if (upd.state === 'ready' && Date.now() > upd.deadline && !isLive()) installUpdate(); }, 10 * 60e3);
+}
 
 function togglePopout() {
   if (popout) return popout.isVisible() ? popout.hide() : (popout.showInactive(), popout.setAlwaysOnTop(true, 'screen-saver'));
@@ -108,6 +142,7 @@ function buildTray() {
     { label: 'Minimize to tray on close', type: 'checkbox', checked: prefs.minimizeToTray, click: i => { prefs.minimizeToTray = i.checked; savePrefs(); } },
     { label: 'Launch on Windows startup', type: 'checkbox', checked: login, click: i => { app.setLoginItemSettings({ openAtLogin: i.checked }); buildTray(); } },
     { type: 'separator' },
+    { label: 'Check for updates', enabled: app.isPackaged, click: () => { checkUpdate(); show(); } },
     { label: 'Quit Duostra', click: () => { quitting = true; app.quit(); } }
   ]));
 }

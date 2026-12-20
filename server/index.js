@@ -16,7 +16,7 @@ import { rand } from './util.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export async function startServer({ dataDir, secretBox = null, port = Number(process.env.PORT) || 4848, webDir = path.join(ROOT, 'web', 'dist'), fetch } = {}) {
+export async function startServer({ dataDir, secretBox = null, port = Number(process.env.PORT) || 4848, webDir = path.join(ROOT, 'web', 'dist'), fetch, updater = null } = {}) {
   for (const d of [ROOT, dataDir]) { const f = path.join(d, '.env'); if (fs.existsSync(f)) try { process.loadEnvFile(f); } catch {} }
 
   const store = new Store(dataDir, secretBox);
@@ -98,9 +98,15 @@ export async function startServer({ dataDir, secretBox = null, port = Number(pro
     security: { tokensEncrypted: store.encrypted, obsPasswordSet: !!store.getSecret('obsPassword') },
     history: { available: !!hub.history, count: hub.history?.count() ?? 0 },
     overlayUrl: `${base}/overlay.html?key=${auth.overlayKey}`,
-    limits: { twitch: platforms.twitch.maxLen, youtube: platforms.youtube.maxLen }
+    limits: { twitch: platforms.twitch.maxLen, youtube: platforms.youtube.maxLen },
+    update: updater?.state() ?? null // null when not running as the installed desktop app
   });
   app.get('/api/state', async () => publicState());
+  app.post('/api/update/check', async (req, reply) => { if (!updater) return reply.code(404).send({ error: 'Updates only work in the installed desktop app' }); updater.check(); return updater.state(); });
+  app.post('/api/update/install', async (req, reply) => {
+    if (!updater) return reply.code(404).send({ error: 'Updates only work in the installed desktop app' });
+    return updater.install() ? { ok: true } : reply.code(409).send({ error: 'No update is ready yet' });
+  });
   app.put('/api/settings', async req => { store.updateSettings(req.body || {}); hub.broadcast('settings', store.settings); hub.broadcast('overlay', store.settings.overlay); hub.history?.prune(); return store.settings; });
   app.put('/api/credentials', async req => {
     const b = req.body || {}, cur = store.getSecret('appCreds') || {};

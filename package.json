@@ -13,7 +13,7 @@
     "app": "vite build && electron .",
     "test": "node --test --test-reporter=spec test/",
     "typecheck": "tsc --noEmit -p web",
-    "dist": "vite build && electron-builder --win nsis"
+    "dist": "vite build && electron-builder --win nsis --publish never"
   },
   "build": {
     "appId": "app.duostra.desktop",
@@ -36,10 +36,16 @@
     },
     "directories": {
       "output": "release"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "milikski1",
+      "repo": "duostra"
     }
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
+    "electron-updater": "^6.8.11",
     "fastify": "^5.12.10",
     "obs-websocket-js": "^5.0.8",
     "ws": "^8.23.4"

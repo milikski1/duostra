@@ -515,8 +515,21 @@ function Advanced({ s }: { s: any }) {
   const load = () => api('/api/logs').then(setLogs);
   useEffect(() => { load(); }, []);
   const yQuota = Math.round(4 * 3600_000 / s.youtube.minPollMs * 5 + 4 * 60 * 2);
+  const u = useStore(st => st.update);
+  const uText = !u ? 'Updates only work in the installed desktop app.' : ({
+    dev: 'Running from source: updates are off.', idle: 'Not checked yet.', checking: 'Checking GitHub for a new version…', current: 'You have the latest version.',
+    downloading: `Downloading ${u.version ?? 'update'}… ${u.percent}%`, ready: `${u.version} is downloaded. Restart to install, or it installs itself within 2 days (never while live or recording).`, error: `Couldn't check for updates: ${u.error ?? 'unknown error'}`
+  } as Record<string, string>)[u.state];
   return (
     <>
+      <Card title="Updates">
+        <p className="text-sm">Version <b>{u?.current ?? '—'}</b> · <span className="text-ink-300">{uText}</span></p>
+        <p className="mt-1 text-xs text-ink-500">Duostra checks GitHub Releases every 4 hours and downloads new versions in the background.</p>
+        <div className="mt-3 flex gap-2">
+          {u && u.state !== 'dev' && u.state !== 'ready' && <button className="btn-ghost text-xs" disabled={u.state === 'checking' || u.state === 'downloading'} onClick={() => api('/api/update/check', { method: 'POST' }).catch(e => toast(e.message, 'err'))}>Check for updates</button>}
+          {u?.state === 'ready' && <button className="btn-primary text-xs" onClick={() => api('/api/update/install', { method: 'POST' }).catch(e => toast(e.message, 'err'))}>Restart to update</button>}
+        </div>
+      </Card>
       <Card title="API connection status">
         {(['twitch', 'youtube'] as Platform[]).map(p => <div key={p} className="flex items-start gap-3 border-b border-white/5 py-2 text-sm last:border-0"><PlatformIcon p={p} /><div className="flex-1"><div className="flex items-center gap-2"><StatusDot state={status[p].state} />{status[p].state}{status[p].error && <span className="text-red-300">· {status[p].error}</span>}</div>
           {!!status[p].unavailable?.length && <div className="text-xs text-amber-300">Unavailable events: {status[p].unavailable!.join(', ')}</div>}</div>

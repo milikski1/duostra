@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useStore, onServer, getState, saveSettings, fmtNum, uptime, Ev, Msg } from './api';
+import { useStore, onServer, getState, saveSettings, fmtNum, uptime, api, Ev, Msg } from './api';
 import { Icon, PlatformIcon, StatusDot, ConfirmHost, ToastHost, useNow } from './ui';
 import { ChatFeed, Composer } from './Chat';
 import { Welcome, Dashboard, ChatPage, AlertsPage, AnalyticsPage, ModerationPage, ObsPage, SettingsPage, EventList, EV_ICON } from './pages';
@@ -73,9 +73,24 @@ function Shell({ route }: { route: Route }) {
             <ViewerPill />
           </div>
         </header>
+        <UpdateBanner />
         <div className={`min-h-0 flex-1 ${fullHeight ? 'overflow-hidden' : 'overflow-auto'}`}>{page}</div>
       </main>
       {right && <RightSidebar />}
+    </div>
+  );
+}
+
+function UpdateBanner() {
+  const u = useStore(s => s.update);
+  const [busy, setBusy] = useState(false);
+  if (!u || u.state !== 'ready') return null;
+  const when = u.deadline ? new Date(u.deadline).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  return (
+    <div role="status" className="flex shrink-0 flex-wrap items-center gap-3 border-b border-violet-400/20 bg-gradient-to-r from-violet-600/20 to-rose-600/15 px-5 py-2 text-sm">
+      <Icon name="external" className="w-4 h-4 text-violet-300" />
+      <span><b>Duostra {u.version}</b> is ready to install. <span className="text-ink-300">If you don't restart, it installs automatically after {when}, but never while you're live or recording.</span></span>
+      <button className="btn-primary ml-auto !py-1.5 text-xs" disabled={busy} onClick={async () => { setBusy(true); await api('/api/update/install', { method: 'POST' }).catch(() => setBusy(false)); }}>{busy ? 'Restarting…' : 'Restart to update'}</button>
     </div>
   );
 }

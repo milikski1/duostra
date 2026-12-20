@@ -22,7 +22,9 @@ export interface State {
   accounts: Record<Platform, Account>; security: { tokensEncrypted: boolean; obsPasswordSet: boolean };
   history: { available: boolean; count: number }; overlayUrl: string; limits: Record<Platform, number>;
   locked: boolean;
+  update: UpdateState | null;
 }
+export interface UpdateState { state: 'dev' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'error'; current: string; version: string | null; percent: number; deadline: number | null; error: string | null }
 
 const emptyStats: Stats = { twitch: {}, youtube: {}, combinedViewers: 0, counts: { twitch: 0, youtube: 0 }, total: 0, mpm: { twitch: 0, youtube: 0 }, streamStart: null, sessionStart: Date.now(), minutes: [] };
 let state: State = {
@@ -30,7 +32,7 @@ let state: State = {
   status: { twitch: { state: 'disconnected' }, youtube: { state: 'disconnected' } }, stats: emptyStats,
   obs: { connected: false, streaming: false, recording: false, scene: null, scenes: [], outputs: [], stats: null, bitrateKbps: 0, error: null },
   settings: null, accounts: { twitch: { connected: false, user: null, configured: false, capabilities: {} }, youtube: { connected: false, user: null, configured: false, capabilities: {} } },
-  security: { tokensEncrypted: false, obsPasswordSet: false }, history: { available: false, count: 0 }, overlayUrl: '', limits: { twitch: 500, youtube: 200 }
+  security: { tokensEncrypted: false, obsPasswordSet: false }, history: { available: false, count: 0 }, overlayUrl: '', limits: { twitch: 500, youtube: 200 }, update: null
 };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach(f => f()); };
@@ -81,6 +83,7 @@ export function connect() {
       case 'stats': set({ stats: data }); break;
       case 'obs': set({ obs: data }); break;
       case 'settings': set({ settings: data }); break;
+      case 'update': set({ update: data }); break;
     }
     listeners.forEach(f => f(type, data));
   };

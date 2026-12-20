@@ -92,6 +92,26 @@ test('overlay link gets overlay feed even with a session cookie; bad key with co
   await new Promise(r => bad.on('error', r));
 });
 
+test('update routes: 404 without the desktop updater; 409 until ready; install when ready', async () => {
+  const h = { cookie, origin: base };
+  assert.equal((await fetch(`${base}/api/update/install`, { method: 'POST', headers: h })).status, 404);
+  assert.equal((await (await fetch(`${base}/api/state`, { headers: { cookie } })).json()).update, null);
+  const p2 = port + 1, b2 = `http://localhost:${p2}`, webDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfw-'));
+  fs.writeFileSync(path.join(webDir, 'index.html'), '<p>app</p>');
+  let st = { state: 'downloading' }, installed = 0;
+  const s2 = await startServer({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'sfd-')), port: p2, webDir, fetch: async () => new Response('{}', { status: 500 }),
+    updater: { state: () => st, check() {}, install: () => st.state === 'ready' && ++installed > 0 } });
+  try {
+    const c2 = `sf_session=${s2.auth.createSession('test')}`, h2 = { cookie: c2, origin: b2 };
+    assert.equal((await fetch(`${b2}/api/update/install`, { method: 'POST', headers: h2 })).status, 409);
+    st = { state: 'ready', version: '9.9.9' };
+    assert.equal((await (await fetch(`${b2}/api/state`, { headers: { cookie: c2 } })).json()).update.version, '9.9.9');
+    assert.equal((await fetch(`${b2}/api/update/install`, { method: 'POST', headers: h2 })).status, 200);
+    assert.equal(installed, 1);
+    assert.equal((await fetch(`${b2}/api/update/install`, { method: 'POST', headers: { cookie: c2 } })).status, 403); // no Origin: CSRF guard
+  } finally { await s2.close(); }
+});
+
 test('history: opt-in, search, CSV export, delete', async () => {
   const h = { cookie, origin: base, 'content-type': 'application/json' };
   await fetch(`${base}/api/settings`, { method: 'PUT', headers: h, body: JSON.stringify({ history: { enabled: true } }) });
