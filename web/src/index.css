@@ -9,8 +9,8 @@
   --color-ink-800: #191921;
   --color-ink-700: #22222d;
   --color-ink-600: #2e2e3b;
-  --color-ink-500: #4a4a5a;
-  --color-ink-300: #9a9aae;
+  --color-ink-500: #83839a; /* also used for small text: keep at 4.5:1 or better on ink-850 */
+  --color-ink-300: #b0b0c3;
   --color-ink-100: #e7e7ef;
   --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
@@ -20,7 +20,10 @@ body { @apply bg-ink-950 text-ink-100 antialiased; font-feature-settings: "cv11"
 * { scrollbar-width: thin; scrollbar-color: #2e2e3b transparent; }
 
 .panel { @apply rounded-2xl border border-white/[0.06] bg-ink-850/90 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset,0_10px_30px_-12px_rgba(0,0,0,0.6)]; }
-.panel-title { @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-300; }
+.panel-title { @apply text-[13px] font-semibold text-ink-300; }
+/* Stand-in game scene behind overlay previews. */
+.stage { background: linear-gradient(#0000 62%, #16321f 62% 72%, #0f2417 72%), radial-gradient(circle at 78% 26%, #ffd9a0 0 5%, #0000 5.5%), linear-gradient(#27406f, #7a5a86 45%, #d98a6a 62%); }
+:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 2px; }
 @utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none; }
 .btn-ghost { @apply btn bg-white/[0.04] hover:bg-white/[0.08] text-ink-100 border border-white/[0.06]; }
 .btn-primary { @apply btn text-white bg-gradient-to-br from-violet-500 to-fuchsia-600 hover:brightness-110 shadow-lg shadow-violet-900/30; }

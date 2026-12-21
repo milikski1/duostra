@@ -145,7 +145,7 @@ export function ChatFeed({ compact = false, initialFilter = 'all' as Filter, too
         {toolbar && <>
           <div className="relative ml-auto min-w-0 flex-1 max-w-56">
             <Icon name="search" className="absolute left-2.5 top-2 w-3.5 h-3.5 text-ink-500" />
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search chat" className="input !py-1.5 pl-8 text-xs" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search chat" className="input !py-1.5 !pl-8 text-xs" />
           </div>
           <button title={paused ? 'Resume auto-scroll' : 'Pause auto-scroll'} onClick={() => paused ? jump() : setPaused(true)} className={`btn-ghost !px-2 !py-1.5 ${paused ? '!text-amber-300' : ''}`}><Icon name={paused ? 'down' : 'pause'} className="w-3.5 h-3.5" /></button>
         </>}

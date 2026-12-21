@@ -1,174 +1,200 @@
 // Public OBS browser-source overlays. Uses a read-only key; receives only public chat/alert data.
 // One page, many widgets: overlay.html?key=…&w=<widget>[&s=<scene>]. No `w` = the classic combined overlay.
 import { createRoot } from 'react-dom/client';
-import { useEffect, useState, type ReactNode } from 'react';
-import type { Msg, Ev } from './api';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import type { Msg, Ev, Platform } from './api';
+import { Icon, PlatformIcon } from './ui';
+import { play } from './sound';
+import './overlay.css';
 
 const q = new URLSearchParams(location.search);
 const key = q.get('key') || '';
 const W = q.get('w') || 'all';
 const SCENE = q.get('s') || 'starting';
-const LABEL: Record<string, string> = { follow: 'followed!', sub: 'subscribed!', gift: 'gifted subs!', raid: 'is raiding!', cheer: 'cheered!', redeem: 'redeemed', superchat: 'Super Chat!', supersticker: 'Super Sticker!', member: 'became a member!', giftmember: 'gifted memberships!' };
-const SHORT: Record<string, string> = { follow: 'Follow', sub: 'Sub', gift: 'Gift subs', raid: 'Raid', cheer: 'Cheer', redeem: 'Redeem', superchat: 'Super Chat', supersticker: 'Sticker', member: 'Member', giftmember: 'Gift members' };
+// Sample data is only for the framed previews inside the app. A top-level page (OBS) can never show it.
+const DEMO = q.get('demo') === '1' && window.top !== window;
+const THEME = DEMO && q.get('theme');
+
+const LABEL: Record<string, string> = { follow: 'just followed', sub: 'just subscribed', gift: 'gifted subs', raid: 'is raiding', cheer: 'cheered', redeem: 'redeemed', superchat: 'sent a Super Chat', supersticker: 'sent a Super Sticker', member: 'became a member', giftmember: 'gifted memberships' };
+const ICON: Record<string, string> = { follow: 'heart', raid: 'users', redeem: 'check', superchat: 'chat', member: 'users' };
 const GOAL_TYPES: Record<string, string[]> = { follow: ['follow'], sub: ['sub', 'gift', 'member', 'giftmember'], superchat: ['superchat', 'supersticker', 'cheer'] };
-const TW = '<path fill="#9146FF" d="M4.3 2L3 5.4V20h5v3h2.8l3-3h4.1L22 14.8V2H4.3zm15.8 11.9l-3.2 3.2h-5l-2.8 2.8v-2.8H5V3.9h15.1v10z"/><path fill="#9146FF" d="M16.2 7.2h1.9v5.6h-1.9zM11.1 7.2H13v5.6h-1.9z"/>';
-const YT = '<path fill="#FF0033" d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2 31 31 0 000 12a31 31 0 00.5 5.8 3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1A31 31 0 0024 12a31 31 0 00-.5-5.8z"/><path fill="#fff" d="M9.6 15.6V8.4l6.3 3.6z"/>';
-const PIcon = ({ p }: { p: string }) => <svg viewBox="0 0 24 24" width="1em" height="1em" style={{ verticalAlign: '-0.12em', marginRight: 6 }} dangerouslySetInnerHTML={{ __html: p === 'twitch' ? TW : YT }} />; // static constant markup only
-const GRAD = 'linear-gradient(135deg,#9146FF,#FF0033)';
+// Font used when the streamer hasn't picked their own (all ship with Windows).
+const THEME_FONT: Record<string, string> = { neon: 'Bahnschrift', broadcast: 'Bahnschrift', block: 'Cascadia Mono", "Consolas' };
+
 const pad = (n: number) => String(n).padStart(2, '0');
-const hms = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
-const Test = () => <span style={{ marginLeft: 6, fontSize: '0.6em', color: '#fbbf24', letterSpacing: 2 }}>TEST</span>;
+const hms = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600); return `${h ? h + ':' : ''}${h ? pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)}:${pad(s % 60)}`; };
+const P = ({ p }: { p: Platform }) => <PlatformIcon p={p} className="ic" />;
+const Test = ({ ev }: { ev: Ev }) => ev.simulated && !DEMO ? <span className="test">TEST</span> : null;
+const vars = (v: Record<string, string | number>) => v as CSSProperties;
+
+type Row = Msg & { at: number };
+const S = (platform: Platform, name: string, color: string, text: string, amount?: string): Row => ({ id: name + Math.random(), platform, ts: Date.now(), at: Date.now(), user: { name, color, badges: [] }, parts: [{ t: 'text', v: text }], paid: amount ? { amount } : null });
+const DEMO_CHAT: [Platform, string, string, string, string?][] = [['twitch', 'pixelpanda', '#c4b5fd', 'that clutch was insane'], ['youtube', 'Maya R.', '#fda4af', 'hi from YouTube!'], ['twitch', 'nightowl_gg', '#93c5fd', 'gg everyone'], ['youtube', 'Leo S.', '#fdba74', 'love the stream, keep it up', '$5.00'], ['twitch', 'kitsune', '#6ee7b7', 'first time here, the vibes are great'], ['twitch', 'lunarfox', '#fcd34d', 'can you try hard mode next?'], ['youtube', 'Priya', '#f9a8d4', 'what game is after this?']];
+const DEMO_EVENTS: Ev[] = ([['twitch', 'follow', 'kitsune', 'New follower'], ['youtube', 'superchat', 'Leo S.', '$5.00 · "love the stream"'], ['twitch', 'raid', 'nightowl_gg', 'Raiding with 42 viewers'], ['twitch', 'sub', 'pixelpanda', 'Tier 1 subscription'], ['youtube', 'member', 'Priya', 'New member']] as const).map(([platform, type, user, details], i) => ({ id: 'd' + i, platform, type, user, details, ts: 0, simulated: true }));
+
+/** Shows alerts one at a time, each for its full duration, so a burst never drops any. */
+function AlertQueue({ queue, done, cfg, colors }: { queue: Ev[]; done: () => void; cfg: any; colors: Record<string, string> }) {
+  const ev = queue[0];
+  const [out, setOut] = useState(false);
+  const secs = Math.max(2, Number(cfg.alerts?.duration) || 6);
+  useEffect(() => {
+    if (!ev) return;
+    setOut(false);
+    if (cfg.widgets?.alerts?.sound && !DEMO) play(cfg.alerts.sound, cfg.alerts.volume);
+    const a = setTimeout(() => setOut(true), secs * 1000), b = setTimeout(done, secs * 1000 + 400);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [ev?.id]);
+  if (!ev) return null;
+  return (
+    <div key={ev.id} className={`alert ${out ? 'out' : ''}`} style={vars({ '--ep': colors[ev.platform], '--d': `${secs}s` })}>
+      {!out && cfg.theme !== 'minimal' && Array.from({ length: 18 }, (_, i) => <span key={i} className="spark" style={vars({ '--c': ['var(--tw)', 'var(--yt)', '#fde68a'][i % 3], '--x': `${Math.cos(i * 0.35) * (230 + i * 9)}px`, '--y': `${Math.sin(i * 0.35) * 120}px` })} />)}
+      <div className="card">
+        <div className="medal"><Icon name={ICON[ev.type] || 'star'} /></div>
+        <div>
+          <div className="who">{ev.user}<Test ev={ev} /></div>
+          <div className="what"><P p={ev.platform} />{LABEL[ev.type] || ev.type}</div>
+          {ev.details && !/^New /.test(ev.details) && <div className="more">{ev.details}</div>}
+        </div>
+        <div className="life" />
+      </div>
+    </div>
+  );
+}
 
 function Overlay() {
   const [cfg, setCfg] = useState<any>(null);
-  const [colors, setColors] = useState({ twitchColor: '#9146FF', youtubeColor: '#FF0033' });
-  const [msgs, setMsgs] = useState<(Msg & { at: number })[]>([]);
-  const [alerts, setAlerts] = useState<Ev[]>([]);
-  const [events, setEvents] = useState<Ev[]>([]);
+  const [colors, setColors] = useState({ twitch: '#9146FF', youtube: '#FF0033' });
+  const [msgs, setMsgs] = useState<Row[]>(() => DEMO ? DEMO_CHAT.map(d => S(...d)) : []);
+  const [featured, setFeatured] = useState<Row[]>(() => DEMO ? [S(...DEMO_CHAT[4])] : []);
+  const [queue, setQueue] = useState<Ev[]>(DEMO ? [DEMO_EVENTS[0]] : []);
+  const [events, setEvents] = useState<Ev[]>(DEMO ? DEMO_EVENTS : []);
   const [goals, setGoals] = useState<Record<string, number>>({});
-  const [viewers, setViewers] = useState<any>(null);
+  const [stats, setStats] = useState<any>(null);
   const [now, setNow] = useState(Date.now());
   const [loadedAt] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
-    let ws: WebSocket, dead = false, retry = 0;
+    if (!DEMO) return;
+    let i = 0;
+    const t = setInterval(() => { i++; setMsgs(m => [...m.slice(-20), S(...DEMO_CHAT[i % DEMO_CHAT.length])]); setQueue(a => a.length ? a : [{ ...DEMO_EVENTS[i % DEMO_EVENTS.length], id: 'q' + i }]); }, 2600);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    let ws: WebSocket, dead = false, retry = 0, conf: any;
     const open = () => {
       ws = new WebSocket(`ws://${location.host}/ws?overlay=${encodeURIComponent(key)}`);
       ws.onopen = () => { retry = 0; };
       ws.onclose = () => { if (!dead) setTimeout(open, Math.min(10000, 500 * 2 ** retry++)); };
       ws.onmessage = e => {
         const { type, data } = JSON.parse(e.data);
-        if (type === 'hello') { setCfg(data.overlay); setColors(data.appearance); setViewers(data.stats); setEvents(data.events || []); setGoals(data.goalCounts || {}); }
-        else if (type === 'overlay') setCfg(data);
-        else if (type === 'chat') setMsgs(m => [...m.slice(-40), { ...data, at: Date.now(), selected: false }]);
-        else if (type === 'feature') setMsgs(m => [...m.slice(-40), { ...data, ts: Date.now(), at: Date.now(), selected: true }]);
-        else if (type === 'delete') setMsgs(m => m.filter(x => !(x.platform === data.platform && x.id === data.id)));
-        else if (type === 'clearUser') setMsgs(m => m.filter(x => !(x.platform === data.platform && data.ids.includes(x.id))));
-        else if (type === 'stats') setViewers(data);
-        else if (type === 'event') {
-          setAlerts(a => [...a, data]); setTimeout(() => setAlerts(a => a.filter(x => x.id !== data.id)), 7000);
-          setEvents(ev => [data, ...ev].slice(0, 30));
-          if (!data.simulated) setGoals(g => ({ ...g, [data.type]: (g[data.type] || 0) + 1 }));
+        const wanted = (ev: Ev) => conf?.alerts?.enabled?.[ev.type] !== false;
+        if (type === 'hello') { setCfg(conf = data.overlay); setColors({ twitch: data.appearance.twitchColor, youtube: data.appearance.youtubeColor }); }
+        else if (type === 'overlay') setCfg(conf = data);
+        if (DEMO) return; // previews use live settings but sample activity
+        if (type === 'hello') { setStats(data.stats); setEvents((data.events || []).filter(wanted)); setGoals(data.goalCounts || {}); }
+        else if (type === 'chat') setMsgs(m => [...m.slice(-40), { ...data, at: Date.now() }]);
+        else if (type === 'feature') setFeatured(m => [...m.slice(-14), { ...data, ts: Date.now(), at: Date.now() }]);
+        else if (type === 'delete' || type === 'clearUser') {
+          const gone = (x: Row) => x.platform === data.platform && (type === 'delete' ? x.id === data.id : data.ids.includes(x.id));
+          setMsgs(m => m.filter(x => !gone(x))); setFeatured(m => m.filter(x => !gone(x)));
         }
+        else if (type === 'stats') setStats(data);
+        else if (type === 'goals') setGoals(data);
+        else if (type === 'event' && wanted(data)) { setQueue(a => [...a, data].slice(-50)); setEvents(ev => [data, ...ev].slice(0, 30)); }
       };
     };
     open();
     return () => { dead = true; ws?.close(); };
   }, []);
-  if (!key) return <p style={{ color: '#fff', font: '16px sans-serif' }}>Missing overlay key – copy the overlay URL from Duostra.</p>;
+  if (!key) return <p style={{ color: '#fff', font: '16px sans-serif' }}>Missing overlay key. Copy the overlay link from Duostra again.</p>;
   if (!cfg) return null;
-  const wg = cfg.widgets || {};
-  const pc = (p: string) => p === 'twitch' ? colors.twitchColor : colors.youtubeColor;
-  const anim = cfg.animation === 'slide' ? 'sfIn .35s ease-out both' : cfg.animation === 'fade' ? 'sfFade .4s ease-out both' : 'none';
-  const a = Math.min(1, Math.max(0, Number(cfg.boxOpacity ?? 0.55)));
-  const tint = (k = a) => `linear-gradient(160deg, rgba(145,70,255,${k * 0.35}), rgba(11,11,15,${k}) 40%, rgba(255,0,51,${k * 0.25}))`;
 
-  const chatMsgs = (selectedOnly: boolean, max = 15) => msgs.filter(m => (!selectedOnly || (m as any).selected) && (!cfg.duration || now - m.at < cfg.duration * 1000)).slice(-max);
-  const msgRow = (m: Msg & { at: number }) => (
-    <div key={m.platform + m.id + m.at} className="msg" style={{ borderLeft: `3px solid ${pc(m.platform)}`, ...(m.paid ? { background: `${pc(m.platform)}55` } : {}) }}>
-      {cfg.showBadges && <PIcon p={m.platform} />}
-      {cfg.showBadges && m.user.badges?.filter(b => b.url).map((b, i) => <img key={i} src={b.url} alt="" style={{ height: '1em', marginRight: 4, verticalAlign: '-0.1em' }} />)}
-      {cfg.showNames && <b className="name" style={{ color: m.user.color || pc(m.platform) }}>{m.user.name}: </b>}
-      {m.paid && <b style={{ color: '#fde68a' }}>{m.paid.amount} </b>}
-      {m.parts.map((p, i) => p.t === 'emote' ? <img key={i} src={p.url} alt={p.alt} style={{ height: '1.5em', verticalAlign: 'middle' }} /> : <span key={i}>{p.v}</span>)}
+  const wg = cfg.widgets || {};
+  const theme = THEME || cfg.theme || 'glass';
+  const font = cfg.font && cfg.font !== 'Segoe UI' ? cfg.font : THEME_FONT[theme] || 'Segoe UI Variable Display';
+  const st = DEMO ? { streamStart: loadedAt - 5025000, twitch: { live: true, viewers: 128 }, youtube: { live: true, viewers: 74 } } : stats;
+
+  const recent = (list: Row[], max = 15) => list.filter(m => DEMO || !cfg.duration || now - m.at < cfg.duration * 1000).slice(-max);
+  const row = (m: Row) => (
+    <div key={m.platform + m.id + m.at} className={`msg ${m.paid ? 'paid' : ''}`} style={vars({ '--mp': colors[m.platform] })}>
+      {cfg.showBadges && <P p={m.platform} />}
+      {cfg.showBadges && m.user.badges?.filter(b => b.url).map((b, i) => <img key={i} className="badge" src={b.url} alt="" />)}
+      {m.paid && <span className="amount">{m.paid.amount}</span>}
+      {cfg.showNames && <span className="name" style={{ color: m.user.color || undefined }}>{m.user.name}</span>}
+      {m.parts.map((p, i) => p.t === 'emote' ? <img key={i} className="emote" src={p.url} alt={p.alt} /> : <span key={i}>{p.v}</span>)}
     </div>
   );
-  // Same tint as the desktop pop-out. OBS can't blur the game behind a browser source, so this is tint only.
-  const chatBox = (list: ReactNode, title = cfg.boxTitle) => (
-    <div className="box" style={{ background: tint() }}>
-      {title && <div className="head"><img src="/favicon.png" alt="" style={{ height: '1.4em' }} />{title}</div>}
-      <div className="list">{list}</div>
+  const counts = st && (['twitch', 'youtube'] as const).filter(p => st[p]?.live).map(p => <span key={p}><P p={p} />{st[p].viewers ?? '—'}</span>);
+  // OBS can't blur the game behind a browser source, so glass is a tint only.
+  const chatBox = (list: Row[], title = cfg.boxTitle) => (
+    <div className="box panel">
+      {title && <div className="head"><img src="/favicon.png" alt="" />{title}</div>}
+      <div className="list">{list.map(row)}</div>
     </div>
   );
-  const alertPopup = alerts.slice(0, 1).map(ev => (
-    <div key={ev.id} className="alert" style={{ border: `2px solid ${pc(ev.platform)}`, boxShadow: `0 0 40px ${pc(ev.platform)}88` }}>
-      <div style={{ fontSize: '1.4em', fontWeight: 800 }}><PIcon p={ev.platform} />{ev.user} <span style={{ color: pc(ev.platform) }}>{LABEL[ev.type] || ''}</span></div>
-      <div style={{ opacity: .85, marginTop: 4 }}>{ev.details}</div>
-      {ev.simulated && <div style={{ marginTop: 6, fontSize: '0.6em', color: '#fbbf24', letterSpacing: 2 }}>TEST ALERT</div>}
-    </div>
-  ));
-  const viewerPill = viewers && <div className="viewers pill">{viewers.twitch?.live && <span><PIcon p="twitch" />{viewers.twitch.viewers ?? '—'}</span>}{viewers.youtube?.live && <span><PIcon p="youtube" />{viewers.youtube.viewers ?? '—'}</span>}{!viewers.twitch?.live && !viewers.youtube?.live && <span style={{ opacity: .7 }}>Offline</span>}</div>;
+  const alert = <AlertQueue queue={queue} done={() => setQueue(a => a.slice(1))} cfg={{ ...cfg, theme }} colors={colors} />;
+  const viewerPill = st && <div className="viewers pill panel">{counts.length ? counts : <span className="off">Offline</span>}</div>;
+  const chat = cfg.selectedOnly ? featured : msgs;
 
   let body: ReactNode;
   switch (W) {
-    case 'chat': body = chatBox(chatMsgs(cfg.selectedOnly).map(msgRow)); break;
-    case 'featured': { const m = chatMsgs(true, 1)[0]; body = m && <div className="featured" style={{ background: tint(Math.max(a, .7)) }}>{msgRow(m)}</div>; break; }
-    case 'alerts': body = alertPopup; break;
+    case 'chat': body = chatBox(recent(chat)); break;
+    case 'featured': { const m = recent(featured, 1)[0]; body = m && <div key={m.id + m.at} className="featured panel">{row(m)}</div>; break; }
+    case 'alerts': body = alert; break;
     case 'feed': body = <div className="stack">{events.slice(0, 6).map(ev => (
-      <div key={ev.id} className="row" style={{ background: tint(), borderLeft: `3px solid ${pc(ev.platform)}` }}><PIcon p={ev.platform} /><b>{ev.user}</b><span style={{ opacity: .8, marginLeft: 8 }}>{SHORT[ev.type] || ev.type}{ev.details ? ` · ${ev.details}` : ''}</span>{ev.simulated && <Test />}</div>))}</div>; break;
+      <div key={ev.id} className="row panel" style={vars({ '--ep': colors[ev.platform] })}><span className="chip"><Icon name={ICON[ev.type] || 'star'} /></span><span className="clip"><b>{ev.user}</b><Test ev={ev} /> <span style={{ opacity: .85 }}>{LABEL[ev.type] || ev.type}</span></span></div>))}</div>; break;
     case 'supporters': {
-      const latest = (types: string[]) => events.find(ev => types.includes(ev.type));
-      const tiles: [string, Ev | undefined][] = [['Latest follower', latest(['follow'])], ['Latest sub / member', latest(GOAL_TYPES.sub)], ['Latest Super Chat / cheer', latest(GOAL_TYPES.superchat)]];
-      body = <div className="tiles">{tiles.map(([t, ev]) => <div key={t} className="tile" style={{ background: tint() }}><div className="cap">{t}</div><div className="big">{ev ? <><PIcon p={ev.platform} />{ev.user}{ev.simulated && <Test />}</> : '—'}</div></div>)}</div>; break;
+      const tiles: [string, string[]][] = [['Latest follower', ['follow']], ['Latest subscriber', GOAL_TYPES.sub], ['Latest tip', GOAL_TYPES.superchat]];
+      body = <div className="tiles panel">{tiles.map(([t, types]) => { const ev = events.find(e => types.includes(e.type)); return <div key={t} className="tile"><div className="cap">{t}</div><div key={ev?.id} className="big clip">{ev ? <><P p={ev.platform} />{ev.user}<Test ev={ev} /></> : 'Could be you'}</div></div>; })}</div>; break;
     }
     case 'viewers': body = viewerPill; break;
-    case 'uptime': body = <div className="pill">{viewers?.streamStart ? <><span className="dot" />LIVE {hms(now - viewers.streamStart)}</> : <span style={{ opacity: .7 }}>Offline</span>}</div>; break;
+    case 'uptime': body = <div className="pill panel">{st?.streamStart ? <><span className="live"><i />LIVE</span>{hms(now - st.streamStart)}</> : <span className="off">Offline</span>}</div>; break;
     case 'goal': {
-      const g = wg.goal || {}; const count = (GOAL_TYPES[g.type] || [g.type]).reduce((n, t) => n + (goals[t] || 0), 0);
-      const target = Math.max(1, Number(g.target) || 1), pct = Math.min(100, count / target * 100);
-      body = <div className="goal" style={{ background: tint() }}><div className="goalhead"><span>{g.title}</span><b>{count} / {target}</b></div><div className="bar"><div style={{ width: `${pct}%`, background: GRAD }} /></div></div>; break;
+      const g = wg.goal || {}, target = Math.max(1, Number(g.target) || 1);
+      const count = DEMO ? Math.round(target * 0.64) : (Number(g.start) || 0) + (GOAL_TYPES[g.type] || [g.type]).reduce((n, t) => n + (goals[t] || 0), 0);
+      const done = count >= target;
+      body = <div className={`goal panel ${done ? 'done' : ''}`}><div className="top"><span className="clip">{done ? `${g.title} reached!` : g.title}</span><span>{count} / {target}</span></div><div className="bar"><i style={vars({ '--pct': `${Math.min(100, count / target * 100)}%` })} /></div></div>; break;
     }
     case 'webcam': {
-      const c = wg.webcam || {}; const t = Math.max(0, Number(c.thickness) || 0), r = Math.max(0, Number(c.radius) || 0);
+      const c = wg.webcam || {}, name = c.name || (DEMO ? 'Your name' : '');
       // The mask cuts the middle out so the camera shows through; the name tag must sit outside it.
-      body = <>
-        <div className="cam" style={{ padding: t, borderRadius: r, background: GRAD, filter: c.glow ? 'drop-shadow(0 0 12px #9146FFaa) drop-shadow(0 0 12px #FF003366)' : 'none' }} />
-        {c.name && <div className="camtag" style={{ background: tint(.8) }}><img src="/favicon.png" alt="" style={{ height: '1.1em' }} />{c.name}</div>}
-      </>; break;
+      body = <><div className="cam" style={vars({ '--t': `${Math.max(0, Number(c.thickness) || 0)}px`, '--cr': `${Math.max(0, Number(c.radius) || 0)}px`, '--glow': c.glow ? '9px' : '0px' })}><i /></div>
+        {name && <div className="camtag">{name}</div>}</>; break;
     }
-    case 'lowerthird': { const l = wg.lowerthird || {}; body = (l.title || l.subtitle) && <div className="lower" style={{ background: tint(.8) }}><div className="accent" style={{ background: GRAD }} /><div><div style={{ fontSize: '1.3em', fontWeight: 800 }}>{l.title}</div>{l.subtitle && <div style={{ opacity: .8 }}>{l.subtitle}</div>}</div></div>; break; }
+    case 'lowerthird': { const l = wg.lowerthird || {}, title = l.title || (DEMO && !l.subtitle ? 'Your name' : ''), sub = l.subtitle || (DEMO && !l.title ? 'Live on Twitch and YouTube' : ''); body = (title || sub) && <div key={title + sub} className="lower panel"><div className="big">{title}</div>{sub && <div style={{ opacity: .85 }}>{sub}</div>}</div>; break; }
     case 'socials': {
-      const s = wg.socials || {}; const items = String(s.items || '').split(/\n|\|/).map((x: string) => x.trim()).filter(Boolean);
-      const i = items.length ? Math.floor(now / 1000 / Math.max(2, Number(s.seconds) || 6)) % items.length : 0;
-      body = items.length > 0 && <div key={i} className="pill social" style={{ background: tint(.8) }}>{/twitch/i.test(items[i]) ? <PIcon p="twitch" /> : /youtu/i.test(items[i]) ? <PIcon p="youtube" /> : '🔗 '}{items[i]}</div>; break;
+      const s = wg.socials || {}, items = String(s.items || (DEMO ? 'twitch.tv/yourname\nyoutube.com/@yourname' : '')).split('\n').map(x => x.trim()).filter(Boolean);
+      const i = Math.floor(now / 1000 / Math.max(2, Number(s.seconds) || 6)) % (items.length || 1);
+      body = items.length > 0 && <div key={i} className="pill panel social"><span>{/twitch/i.test(items[i]) ? <P p="twitch" /> : /youtu/i.test(items[i]) ? <P p="youtube" /> : null}{items[i]}</span></div>; break;
     }
     case 'scene': {
-      const sc = wg.scenes || {}; const title = sc[SCENE] || sc.starting;
-      const left = SCENE === 'starting' && sc.countdown > 0 ? sc.countdown * 60000 - (now - loadedAt) : 0;
+      const sc = wg.scenes || {}, left = SCENE === 'starting' && sc.countdown > 0 ? sc.countdown * 60000 - (now - loadedAt) : 0;
+      const names = SCENE === 'ending' ? [...new Set(events.filter(e => DEMO || !e.simulated).map(e => e.user))].slice(0, 12) : [];
+      const handles = String(wg.socials?.items || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 4);
       body = <div className="scene">
-        <img src="/favicon.png" alt="" style={{ height: '5em', marginBottom: '0.6em' }} />
-        <div className="stitle">{title}</div>
-        {sc.subtitle && <div style={{ opacity: .8, fontSize: '1.1em', marginTop: 8 }}>{sc.subtitle}</div>}
-        {left > 0 && <div className="count">{hms(left).replace(/^0:/, '')}</div>}
-        {sc.showChat && <div style={{ position: 'relative', width: 'min(520px, 80vw)', height: '38vh', marginTop: '1.5em' }}>{chatBox(chatMsgs(false, 8).map(msgRow), 'Live chat')}</div>}
+        <div className="beam l" /><div className="beam r" /><div className="dots" />
+        <div className="copy">
+          <img src="/favicon.png" alt="" />
+          <h1>{sc[SCENE] || sc.starting}</h1>
+          {sc.subtitle && <div className="sub">{sc.subtitle}</div>}
+          {left > 0 && <div className="count">{hms(left)}</div>}
+          {names.length > 0 && <div className="thanks"><b>Thank you</b><br />{names.join(', ')}</div>}
+        </div>
+        {sc.showChat && <div className="side">{chatBox(recent(msgs, 14), 'Live chat')}</div>}
+        {handles.length > 0 && <div className="foot">{handles.map(h => <span key={h}>{h}</span>)}</div>}
       </div>; break;
     }
-    default: body = <>{cfg.showViewers && <div style={{ position: 'absolute', top: 12, right: 12 }}>{viewerPill}</div>}
-      {cfg.showChat && (cfg.chatStyle === 'box' ? chatBox(chatMsgs(cfg.selectedOnly).map(msgRow)) : <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}>{chatMsgs(cfg.selectedOnly).map(msgRow)}</div>)}
-      {cfg.showAlerts && alertPopup}</>;
+    default: body = <>{cfg.showViewers && <div style={{ position: 'absolute', top: 0, right: 0, zIndex: 1 }}>{viewerPill}</div>}
+      {cfg.showChat && (cfg.chatStyle === 'box' ? chatBox(recent(chat)) : <div className="bubbles">{recent(chat).map(row)}</div>)}
+      {cfg.showAlerts && alert}</>;
   }
 
+  const anim = cfg.animation === 'none' ? 'none' : `${cfg.animation === 'fade' ? 'fade' : 'slide'} .38s cubic-bezier(.2, .9, .3, 1) both`;
   return (
-    <div style={{ fontFamily: `"${cfg.font}", "Segoe UI", sans-serif`, fontSize: cfg.fontSize, color: '#fff', height: '100vh', position: 'relative', overflow: 'hidden' }}>
-      <style>{`@keyframes sfIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}@keyframes sfFade{from{opacity:0}to{opacity:1}}@keyframes sfPop{0%{opacity:0;transform:translate(-50%,-20px) scale(.9)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}@keyframes sfUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@keyframes sfPulse{50%{opacity:.35}}
-        .msg{animation:${anim};margin:6px 12px;padding:6px 12px;border-radius:12px;background:rgba(14,14,18,.55);backdrop-filter:blur(4px);text-shadow:0 1px 2px rgba(0,0,0,.6);line-height:1.35;word-wrap:break-word}
-        .alert{position:absolute;top:24px;left:50%;transform:translateX(-50%);animation:sfPop .45s cubic-bezier(.2,1.4,.4,1) both;padding:16px 28px;border-radius:18px;background:rgba(14,14,18,.85);text-align:center;min-width:320px}
-        .box{position:absolute;inset:8px;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 40px rgba(0,0,0,.35)}
-        .box .head{display:flex;align-items:center;gap:8px;padding:8px 14px;font-size:.62em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
-        .box .list{flex:1;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:2px 0 8px}
-        .box .msg,.featured .msg{background:none;backdrop-filter:none;margin:2px 10px;padding:3px 8px;border-radius:8px}
-        .featured{position:absolute;left:8px;right:8px;bottom:8px;padding:12px 8px;border-radius:20px;border:1px solid rgba(255,255,255,.15);font-size:1.2em;animation:sfUp .4s ease-out both}
-        .pill{display:inline-flex;align-items:center;gap:14px;margin:8px;padding:8px 16px;border-radius:999px;background:rgba(14,14,18,.6);border:1px solid rgba(255,255,255,.12);font-weight:700;font-variant-numeric:tabular-nums}
-        .dot{width:.55em;height:.55em;border-radius:50%;background:#FF0033;animation:sfPulse 1.4s infinite}
-        .stack{position:absolute;inset:8px;display:flex;flex-direction:column;gap:6px}
-        .row{padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);animation:sfIn .35s ease-out both;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .tiles{position:absolute;inset:8px;display:flex;gap:8px}
-        .tile{flex:1;padding:10px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.12);min-width:0}
-        .tile .cap{font-size:.55em;text-transform:uppercase;letter-spacing:.1em;opacity:.7}
-        .tile .big{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-        .goal{position:absolute;inset:8px;padding:10px 16px;border-radius:18px;border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;justify-content:center;gap:8px}
-        .goalhead{display:flex;justify-content:space-between;font-weight:700}
-        .bar{height:.8em;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}.bar div{height:100%;border-radius:999px;transition:width .6s}
-        .cam{position:absolute;inset:16px;box-sizing:border-box;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-        .camtag{position:absolute;left:28px;bottom:28px;display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:12px;font-weight:700;font-size:.8em;border:1px solid rgba(255,255,255,.15)}
-        .lower{position:absolute;left:16px;bottom:16px;display:flex;gap:14px;align-items:stretch;padding:12px 22px 12px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.15);animation:sfIn .5s ease-out both}
-        .lower .accent{width:6px;border-radius:6px}
-        .social{animation:sfUp .4s ease-out both}
-        .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 20% 10%,#9146FF55,transparent 55%),radial-gradient(ellipse at 85% 90%,#FF003344,transparent 55%),#0b0b0f}
-        .stitle{font-size:2.6em;font-weight:900;letter-spacing:-.02em;background:${GRAD};-webkit-background-clip:text;background-clip:text;color:transparent}
-        .count{font-size:2em;font-weight:800;margin-top:.4em;font-variant-numeric:tabular-nums}
-        ${(cfg.customCss || '').replace(/<\/?style/gi, '')}`}</style>
+    <div className="sf" data-theme={theme} style={{ fontFamily: `"${font}", "Segoe UI", sans-serif`, fontSize: cfg.fontSize, ...vars({ '--a': Math.min(1, Math.max(0, Number(cfg.boxOpacity ?? 0.55))), '--tw': colors.twitch, '--yt': colors.youtube, '--anim': anim }) }}>
+      {cfg.customCss && <style>{cfg.customCss.replace(/<\/?style/gi, '')}</style>}
       {body}
+      {DEMO && !q.has('clean') && <span className="sample">Sample</span>}
     </div>
   );
 }

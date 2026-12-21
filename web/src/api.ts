@@ -8,7 +8,7 @@ export interface ChatUser { id?: string; name: string; color?: string | null; ba
 export interface Msg { id: string; platform: Platform; ts: number; rx?: number; user: ChatUser; text?: string; parts: Part[]; reply?: { user: string; text: string } | null; paid?: { amount: string; tier?: number } | null; highlighted?: boolean; first?: boolean; deleted?: boolean; hl?: string[]; sus?: string | null }
 export interface Ev { id: string; platform: Platform; type: string; user: string; details: string; ts: number; simulated?: boolean }
 export interface PlatStats { live?: boolean; viewers?: number | null; title?: string; category?: string; startedAt?: string | null; status?: string; url?: string }
-export interface Stats { twitch: PlatStats; youtube: PlatStats; combinedViewers: number; counts: Record<Platform, number>; total: number; mpm: Record<Platform, number>; streamStart: number | null; sessionStart: number; minutes: { m: number; twitch: number; youtube: number }[] }
+export interface Stats { twitch: PlatStats; youtube: PlatStats; combinedViewers: number; counts: Record<Platform, number>; total: number; mpm: Record<Platform, number>; streamStart: number | null; sessionStart: number; minutes: { m: number; twitch: number; youtube: number }[]; trend: { m: number; twitch: number; youtube: number }[] }
 export interface PlatStatus { state: string; user?: string; error?: string | null; note?: string | null; retryIn?: number; unavailable?: string[]; live?: boolean }
 export interface ObsState { connected: boolean; streaming: boolean; recording: boolean; scene: string | null; scenes: string[]; outputs: { name: string; kind: string; active: boolean }[]; stats: null | { droppedFrames: number; totalFrames: number; durationMs: number; reconnecting: boolean; fps: number; cpu: number; renderSkipped: number; renderTotal: number }; bitrateKbps: number; error: string | null }
 export type Caps = Partial<Record<'delete' | 'timeout' | 'ban' | 'unban' | 'userInfo', boolean>>;
@@ -26,7 +26,7 @@ export interface State {
 }
 export interface UpdateState { state: 'dev' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'error'; current: string; version: string | null; percent: number; deadline: number | null; error: string | null }
 
-const emptyStats: Stats = { twitch: {}, youtube: {}, combinedViewers: 0, counts: { twitch: 0, youtube: 0 }, total: 0, mpm: { twitch: 0, youtube: 0 }, streamStart: null, sessionStart: Date.now(), minutes: [] };
+const emptyStats: Stats = { twitch: {}, youtube: {}, combinedViewers: 0, counts: { twitch: 0, youtube: 0 }, total: 0, mpm: { twitch: 0, youtube: 0 }, streamStart: null, sessionStart: Date.now(), minutes: [], trend: [] };
 let state: State = {
   ready: false, online: false, locked: false, messages: [], events: [],
   status: { twitch: { state: 'disconnected' }, youtube: { state: 'disconnected' } }, stats: emptyStats,

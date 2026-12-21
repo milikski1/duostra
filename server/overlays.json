@@ -1,0 +1,16 @@
+{
+  "chat": { "name": "Chat box", "w": 420, "h": 560, "x": 0.98, "y": 0.96 },
+  "featured": { "name": "Featured message", "w": 900, "h": 170, "x": 0.5, "y": 0.94 },
+  "alerts": { "name": "Alert box", "w": 900, "h": 320, "x": 0.5, "y": 0.04 },
+  "feed": { "name": "Event list", "w": 460, "h": 360, "x": 0.02, "y": 0.5 },
+  "supporters": { "name": "Latest supporters", "w": 1100, "h": 110, "x": 0.5, "y": 0.98 },
+  "viewers": { "name": "Viewer count", "w": 360, "h": 80, "x": 0.98, "y": 0.02 },
+  "uptime": { "name": "Uptime", "w": 280, "h": 80, "x": 0.02, "y": 0.02 },
+  "goal": { "name": "Goal bar", "w": 640, "h": 120, "x": 0.5, "y": 0.02 },
+  "webcam": { "name": "Webcam frame", "w": 640, "h": 360, "x": 0.02, "y": 0.96 },
+  "lowerthird": { "name": "Lower third", "w": 900, "h": 160, "x": 0.02, "y": 0.92 },
+  "socials": { "name": "Socials", "w": 520, "h": 90, "x": 0.98, "y": 0.02 },
+  "scene:starting": { "name": "Starting soon", "w": 1920, "h": 1080, "scene": true },
+  "scene:brb": { "name": "Be right back", "w": 1920, "h": 1080, "scene": true },
+  "scene:ending": { "name": "Stream ending", "w": 1920, "h": 1080, "scene": true }
+}

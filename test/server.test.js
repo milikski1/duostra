@@ -12,6 +12,7 @@ const port = 40000 + Math.floor(Math.random() * 20000);
 before(async () => {
   const webDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sfw-'));
   fs.writeFileSync(path.join(webDir, 'index.html'), '<p>app</p>');
+  fs.writeFileSync(path.join(webDir, 'overlay.html'), '<p>overlay</p>');
   s = await startServer({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'sfd-')), port, webDir, fetch: async () => new Response('{}', { status: 500 }) });
   base = `http://localhost:${port}`;
 });
@@ -136,4 +137,49 @@ test('history: opt-in, search, CSV export, delete', async () => {
   assert.match(csv, /'=cmd findme/);
   await fetch(`${base}/api/history`, { method: 'DELETE', headers: { cookie, origin: base } });
   assert.equal((await (await fetch(`${base}/api/history?q=findme`, { headers: { cookie } })).json()).length, 0);
+});
+
+test('overlays can be framed by the app only; the app itself never', async () => {
+  assert.match((await fetch(`${base}/overlay.html?key=x`)).headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  const page = await fetch(`${base}/`, { headers: { cookie } });
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+});
+
+test('overlay feed carries alert rules; goal progress survives a restart and can be reset', async () => {
+  const { Hub } = await import('../server/hub.js');
+  assert.equal(s.hub.overlayConfig().alerts.enabled.follow, true);
+  s.hub.addEvent({ platform: 'twitch', type: 'raid', user: 'Real' });
+  const again = new Hub(s.store, null); clearInterval(again.timer);
+  assert.equal(again.goalCounts.raid, s.hub.goalCounts.raid);
+  await fetch(`${base}/api/goals/reset`, { method: 'POST', headers: { cookie, origin: base } });
+  assert.deepEqual(s.hub.goalCounts, {});
+});
+
+test('add overlay to OBS: creates once, then only refreshes the link and keeps placement', async () => {
+  const add = id => fetch(`${base}/api/obs/add-overlay`, { method: 'POST', headers: { cookie, origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+  assert.equal((await add('chat')).status, 400); // OBS not connected
+  const calls = [], inputs = [], scenes = [{ sceneName: 'Game' }], items = { Game: [] };
+  const real = s.obs.obs.call;
+  s.obs.obs.call = async (name, a = {}) => {
+    calls.push(name);
+    if (name === 'GetCurrentProgramScene') return { currentProgramSceneName: 'Game' };
+    if (name === 'GetSceneList') return { scenes };
+    if (name === 'CreateScene') { scenes.push({ sceneName: a.sceneName }); items[a.sceneName] = []; }
+    if (name === 'GetSceneItemList') return { sceneItems: items[a.sceneName] };
+    if (name === 'GetInputList') return { inputs };
+    if (name === 'CreateInput') { inputs.push(a); items[a.sceneName].push({ sourceName: a.inputName }); return { sceneItemId: 7 }; }
+    if (name === 'GetVideoSettings') return { baseWidth: 1280, baseHeight: 720 };
+    return {};
+  };
+  s.obs.state.connected = true;
+  try {
+    assert.deepEqual(await (await add('chat')).json(), { scene: 'Game', updated: false });
+    assert.match(inputs[0].inputSettings.url, /&w=chat$/);
+    calls.length = 0;
+    assert.deepEqual(await (await add('chat')).json(), { scene: 'Game', updated: true });
+    assert.ok(!calls.includes('CreateInput') && !calls.includes('SetSceneItemTransform'));
+    assert.equal((await (await add('scene:brb')).json()).scene, 'Duostra Be right back scene');
+    assert.match(inputs[1].inputSettings.url, /&w=scene&s=brb$/);
+    assert.equal((await add('constructor')).status, 400);
+  } finally { s.obs.obs.call = real; s.obs.state.connected = false; }
 });

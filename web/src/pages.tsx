@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, ReactNode } from 'react';
+import OVERLAYS from '../../server/overlays.json';
 import { api, useStore, saveSettings, refresh, openAuth, fmtNum, fmtDur, fmtTime, uptime, Platform, Ev } from './api';
 import { Card, Icon, PlatformIcon, Toggle, Segmented, StatusDot, confirmDialog, toast, useNow, copy } from './ui';
 import { ChatFeed, Composer, MessageRow, modLog } from './Chat';
@@ -46,7 +47,7 @@ export function AccountRow({ p, big }: { p: Platform; big?: boolean }) {
         </div>
       </div>
       {a.connected ? <div className="flex gap-2"><button className="btn-ghost !py-1.5 text-xs" onClick={() => api(`/api/reconnect/${p}`, { method: 'POST' })}>Reconnect</button><button className="btn-danger !py-1.5 text-xs" onClick={disconnect}>Disconnect</button></div>
-        : <button disabled={!a.configured} onClick={() => openAuth(p)} className={`btn text-white ${p === 'twitch' ? 'bg-tw hover:brightness-110' : 'bg-yt hover:brightness-110'}`}>{p === 'twitch' ? '🟣 Connect Twitch' : '🔴 Connect YouTube'}</button>}
+        : <button disabled={!a.configured} onClick={() => openAuth(p)} className={`btn text-white ${p === 'twitch' ? 'bg-tw hover:brightness-110' : 'bg-yt hover:brightness-110'}`}>{p === 'twitch' ? 'Connect Twitch' : 'Connect YouTube'}</button>}
     </div>
   );
 }
@@ -95,7 +96,7 @@ export function PlatformCard({ p }: { p: Platform }) {
   return (
     <Card glow={p === 'twitch' ? 'tw' : 'yt'} title={<span className="flex items-center gap-2"><PlatformIcon p={p} />{PNAME[p]}</span>}
       right={s.live ? <span className="chip bg-red-500/20 text-red-300"><span className="live-dot h-1.5 w-1.5 rounded-full bg-red-400" />LIVE</span> : <span className="chip bg-white/5 text-ink-300">{a.connected ? 'Offline' : 'Not connected'}</span>}>
-      <div className="flex items-end gap-2"><span className="text-4xl font-bold tabular-nums tracking-tight">{s.live ? fmtNum(s.viewers) : '—'}</span><span className="mb-1 text-xs text-ink-300">viewers</span></div>
+      <div className="flex h-10 items-end gap-2">{s.live ? <><span className="text-4xl font-bold tabular-nums tracking-tight">{fmtNum(s.viewers)}</span><span className="mb-1 text-xs text-ink-300">viewers</span></> : <span className="text-xl font-semibold text-ink-300">{a.connected ? 'Ready when you go live' : 'Connect in Settings'}</span>}</div>
       {p === 'youtube' && s.live && s.viewers == null && <p className="text-[11px] text-ink-500">YouTube hides the count for this stream.</p>}
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <Mini label="Uptime" value={uptime(s, now)} />
@@ -162,7 +163,40 @@ export function EventList({ events, limit = 30, compact }: { events: Ev[]; limit
   );
 }
 
+/** Viewers over time as two stacked areas. */
+export function ViewerTrend({ data, height = 80 }: { data: { m: number; twitch: number; youtube: number }[]; height?: number }) {
+  if (data.length < 2) return <div className="grid place-items-center text-center text-xs text-ink-300" style={{ height }}>Fills in while you're live</div>;
+  const max = Math.max(1, ...data.map(d => d.twitch + d.youtube)), peak = data.reduce((p, d) => d.twitch + d.youtube > p.twitch + p.youtube ? d : p);
+  const x = (i: number) => (i / (data.length - 1) * 100).toFixed(2), y = (v: number) => (100 - v / max * 96).toFixed(2);
+  const area = (top: (d: typeof data[0]) => number, base: (d: typeof data[0]) => number) => 'M' + data.map((d, i) => `${x(i)} ${y(top(d))}`).join('L') + 'L' + data.map((d, i) => `${x(i)} ${y(base(d))}`).reverse().join('L') + 'Z';
+  return (
+    <figure>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full" style={{ height }} role="img" aria-label={`Viewers over the last ${data.length} minutes, peak ${peak.twitch + peak.youtube}`}>
+        <path d={area(d => d.twitch, () => 0)} fill="#9146ff" fillOpacity=".75" /><path d={area(d => d.twitch + d.youtube, d => d.twitch)} fill="#ff0033" fillOpacity=".7" />
+      </svg>
+      <figcaption className="mt-1.5 flex justify-between text-xs text-ink-300"><span>Peak {fmtNum(peak.twitch + peak.youtube)} at {fmtTime(peak.m)}</span><span>{fmtTime(data[0].m)} to {fmtTime(data[data.length - 1].m)}</span></figcaption>
+    </figure>
+  );
+}
+
+/** Shown on the dashboard until a stream starts: what is ready and what still needs a click. */
+function GoLiveChecklist() {
+  const acc = useStore(s => s.accounts), obs = useStore(s => s.obs.connected);
+  const items: [boolean, string, string][] = [[acc.twitch.connected, 'Twitch account', '#/settings'], [acc.youtube.connected, 'YouTube account', '#/settings'], [obs, 'OBS connection', '#/obs']];
+  const left = items.filter(i => !i[0]).length;
+  return (
+    <Card title="Before you go live" right={<span className="text-xs text-ink-300">{left ? `${left} to do` : 'All set'}</span>}>
+      <ul className="space-y-1">{items.map(([ok, label, href]) => <li key={label} className="flex items-center gap-2.5 py-1 text-sm">
+        <span className={`grid h-5 w-5 place-items-center rounded-full ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'border border-white/20'}`}>{ok && <Icon name="check" className="w-3 h-3" />}</span>
+        <span className={ok ? 'text-ink-300' : ''}>{label}</span>{!ok && <a className="ml-auto text-xs font-semibold text-violet-300 hover:text-violet-200" href={href}>Connect</a>}</li>)}</ul>
+      <a className="btn-ghost mt-3 w-full text-xs" href="#/overlays"><Icon name="layers" />Set up overlays</a>
+    </Card>
+  );
+}
+
 export function Dashboard() {
+  const trend = useStore(s => s.stats.trend);
+  const live = useStore(s => !!(s.stats.twitch.live || s.stats.youtube.live));
   const minutes = useStore(s => s.stats.minutes);
   const events = useStore(s => s.events);
   return (
@@ -173,7 +207,8 @@ export function Dashboard() {
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_320px]">
         <div className="panel flex min-h-[320px] flex-col overflow-hidden"><ChatFeed /><Composer /></div>
         <div className="hidden min-h-0 flex-col gap-4 lg:flex">
-          <Card title="Chat activity · last 60 min"><ActivityBars data={minutes} /></Card>
+          {live ? <Card title="Viewers"><ViewerTrend data={trend} /></Card> : <GoLiveChecklist />}
+          <Card title="Chat activity, last 60 min"><ActivityBars data={minutes} height={live ? 80 : 56} /></Card>
           <Card title="Recent alerts" className="min-h-0 flex-1 overflow-auto"><EventList events={events} /></Card>
         </div>
       </div>
@@ -202,7 +237,6 @@ export function ChatPage() {
 export function AlertsPage() {
   const events = useStore(s => s.events);
   const a = useStore(s => s.settings.alerts);
-  const overlayUrl = useStore(s => s.overlayUrl);
   const [f, setF] = useState<'all' | Platform>('all');
   const set = (p: any) => saveSettings({ alerts: p });
   const types = Object.keys(EV_LABEL);
@@ -233,8 +267,8 @@ export function AlertsPage() {
           <Toggle label="Desktop notifications" hint="Windows toast notifications for alerts" on={a.desktop} onChange={async v => { if (v && 'Notification' in window && Notification.permission !== 'granted') await Notification.requestPermission(); set({ desktop: v }); }} />
         </Card>
         <Card title="OBS alert overlay">
-          <p className="mb-2 text-xs text-ink-300">Add as a Browser Source (e.g. 800×600). Alerts, chat and viewer counts are configurable in Settings → OBS.</p>
-          <button className="btn-ghost w-full text-xs" onClick={() => copy(overlayUrl)}><Icon name="copy" />Copy overlay URL</button>
+          <p className="mb-2 text-xs text-ink-300">Alert types and duration here also apply to the Alert box on stream.</p>
+          <a className="btn-ghost w-full text-xs" href="#/overlays"><Icon name="layers" />Open Overlays</a>
         </Card>
       </div>
     </div>
@@ -257,7 +291,8 @@ export function AnalyticsPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[['Messages this session', fmtNum(st.total)], ['Messages / min', st.mpm.twitch + st.mpm.youtube], ['Peak / min (60m)', peak], ['Total reported viewers', fmtNum(st.combinedViewers)]].map(([l, v]) => <Card key={l as string} title={l}><div className="text-3xl font-bold tabular-nums">{v}</div></Card>)}
       </div>
-      <Card title="Messages per minute · this session" right={<span className="flex gap-3 text-xs text-ink-300"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-tw" />Twitch</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-yt" />YouTube</span></span>}>
+      <Card title="Viewers while live"><ViewerTrend data={st.trend} height={140} /></Card>
+      <Card title="Messages per minute, this session" right={<span className="flex gap-3 text-xs text-ink-300"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-tw" />Twitch</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-yt" />YouTube</span></span>}>
         <ActivityBars data={st.minutes} height={140} />
       </Card>
       <Card title="Chat history" right={hist.available && <span className="text-xs text-ink-300">{fmtNum(hist.count)} stored</span>}>
@@ -381,70 +416,118 @@ export function DockOverlayLinks() {
 }
 
 // ================= Overlays (one OBS browser source per widget) =================
-type Widget = { id: string; name: string; desc: string; size: string; s?: string; edit?: (w: any, set: (p: any) => void) => ReactNode };
-const txt = (label: string, v: string, on: (v: string) => void, max = 60) => <label className="text-xs text-ink-300">{label}<input className="input mt-1" maxLength={max} value={v ?? ''} onChange={e => on(e.target.value)} /></label>;
-const OVERLAY_GROUPS: { title: string; hint: string; items: Widget[] }[] = [
-  { title: 'Chat', hint: 'Your Twitch + YouTube chat on stream.', items: [
-    { id: 'chat', name: 'Chat box', desc: 'Tinted see-through chat box. Style it under Settings → OBS.', size: '400 × 500' },
-    { id: 'featured', name: 'Featured message', desc: "Shows only the message you pick with 'Show on overlay' in chat.", size: '800 × 140' }] },
-  { title: 'Alerts & events', hint: 'Follows, subs, raids, Super Chats and more. Test alerts are marked TEST and never count toward goals.', items: [
-    { id: 'alerts', name: 'Alert box', desc: 'Pop-up alert for each new event.', size: '800 × 250' },
-    { id: 'feed', name: 'Event list', desc: 'The last 6 events, newest first.', size: '420 × 320' },
-    { id: 'supporters', name: 'Latest supporters', desc: 'Latest follower, sub/member and Super Chat/cheer.', size: '900 × 110' }] },
-  { title: 'Stream info', hint: 'Live numbers from Twitch and YouTube.', items: [
-    { id: 'viewers', name: 'Viewer count', desc: 'Per-platform viewer counts.', size: '320 × 80' },
-    { id: 'uptime', name: 'Uptime', desc: 'Time since you went live.', size: '260 × 80' },
-    { id: 'goal', name: 'Goal bar', desc: 'Progress toward a goal this session (counts from when Duostra started).', size: '600 × 110', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-3">
-      <label className="text-xs text-ink-300">Counts<select className="input mt-1" value={w.type} onChange={e => set({ type: e.target.value })}><option value="follow">Follows</option><option value="sub">Subs + members</option><option value="superchat">Super Chats + cheers</option><option value="raid">Raids</option></select></label>
-      <label className="text-xs text-ink-300">Target<input type="number" min={1} max={100000} className="input mt-1" value={w.target} onChange={e => set({ target: Math.max(1, +e.target.value || 1) })} /></label>
-      {txt('Title', w.title, v => set({ title: v }), 40)}</div> }] },
-  { title: 'Camera & branding', hint: 'Frames and text around you.', items: [
-    { id: 'webcam', name: 'Webcam frame', desc: 'Rounded gradient frame. Put this source above your camera and make it the same size.', size: 'same as camera', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-2">
-      {txt('Name tag (empty = none)', w.name, v => set({ name: v }), 30)}
-      <label className="text-xs text-ink-300">Corner radius · {w.radius}px<input type="range" min={0} max={80} value={w.radius} onChange={e => set({ radius: +e.target.value })} className="mt-3 w-full accent-violet-500" /></label>
-      <label className="text-xs text-ink-300">Border · {w.thickness}px<input type="range" min={0} max={24} value={w.thickness} onChange={e => set({ thickness: +e.target.value })} className="mt-3 w-full accent-violet-500" /></label>
-      <Toggle label="Glow" on={w.glow} onChange={v => set({ glow: v })} /></div> },
-    { id: 'lowerthird', name: 'Lower third', desc: 'Name and tagline bar.', size: '800 × 140', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-2">{txt('Title', w.title, v => set({ title: v }))}{txt('Subtitle', w.subtitle, v => set({ subtitle: v }))}</div> },
-    { id: 'socials', name: 'Socials', desc: 'Rotates through your handles.', size: '500 × 80', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
-      <label className="text-xs text-ink-300">One per line<textarea className="input mt-1 h-20" maxLength={500} value={w.items} onChange={e => set({ items: e.target.value })} placeholder={'twitch.tv/yourname\nyoutube.com/@yourname'} /></label>
-      <label className="text-xs text-ink-300">Each for · {w.seconds}s<input type="range" min={2} max={30} value={w.seconds} onChange={e => set({ seconds: +e.target.value })} className="mt-3 w-full accent-violet-500" /></label></div> }] },
-  { title: 'Scenes', hint: 'Full-screen scenes (1920 × 1080). They share these texts.', items: [
-    { id: 'scene', s: 'starting', name: 'Starting soon', desc: 'With countdown and live chat.', size: '1920 × 1080', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-2">
-      {txt('Starting soon text', w.starting, v => set({ starting: v }))}{txt('Be right back text', w.brb, v => set({ brb: v }))}{txt('Ending text', w.ending, v => set({ ending: v }))}{txt('Subtitle (all scenes)', w.subtitle, v => set({ subtitle: v }))}
-      <label className="text-xs text-ink-300">Countdown · {w.countdown ? `${w.countdown} min` : 'off'}<input type="range" min={0} max={30} value={w.countdown} onChange={e => set({ countdown: +e.target.value })} className="mt-3 w-full accent-violet-500" /></label>
-      <Toggle label="Show live chat" on={w.showChat} onChange={v => set({ showChat: v })} /></div> },
-    { id: 'scene', s: 'brb', name: 'Be right back', desc: 'Same look, no countdown.', size: '1920 × 1080' },
-    { id: 'scene', s: 'ending', name: 'Stream ending', desc: 'Thanks-for-watching screen.', size: '1920 × 1080' }] }
+type Edit = (w: any, set: (p: any) => void) => ReactNode;
+type Widget = { id: keyof typeof OVERLAYS; desc: string; edit?: Edit };
+const THEMES = [
+  { v: 'glass', label: 'Glass', desc: 'See-through purple to red tint' },
+  { v: 'neon', label: 'Neon', desc: 'Dark with glowing edges' },
+  { v: 'broadcast', label: 'Broadcast', desc: 'Flat, sharp, TV-style' },
+  { v: 'block', label: 'Block', desc: 'Chunky pixel edges' },
+  { v: 'minimal', label: 'Minimal', desc: 'Text only, no boxes' }
 ];
-const WIDGET_KEY: Record<string, string> = { goal: 'goal', webcam: 'webcam', lowerthird: 'lowerthird', socials: 'socials', scene: 'scenes' };
+const range = (label: string, v: number, min: number, max: number, on: (v: number) => void, step = 1) => <label className="text-xs text-ink-300">{label}<input type="range" min={min} max={max} step={step} value={v} onChange={e => on(+e.target.value)} className="mt-3 w-full accent-violet-500" /></label>;
+const txt = (label: string, v: string, on: (v: string) => void, max = 60) => <label className="text-xs text-ink-300">{label}<input className="input mt-1" maxLength={max} value={v ?? ''} onChange={e => on(e.target.value)} /></label>;
+const num = (label: string, v: number, min: number, on: (v: number) => void) => <label className="text-xs text-ink-300">{label}<input type="number" min={min} max={1000000} className="input mt-1" value={v} onChange={e => on(Math.max(min, Math.floor(+e.target.value) || min))} /></label>;
+const resetGoal = async () => { if (await confirmDialog('Reset goal progress?', 'Counted follows, subs, Super Chats and raids go back to zero. The starting number you typed stays.', 'Reset')) { await api('/api/goals/reset', { method: 'POST' }); toast('Goal progress reset', 'ok'); } };
+const sceneEdit: Edit = (w, set) => <div className="grid gap-3 sm:grid-cols-2">
+  {txt('Starting soon text', w.starting, v => set({ starting: v }))}{txt('Be right back text', w.brb, v => set({ brb: v }))}{txt('Ending text', w.ending, v => set({ ending: v }))}{txt('Subtitle on all scenes', w.subtitle, v => set({ subtitle: v }))}
+  {range(`Countdown: ${w.countdown ? `${w.countdown} min` : 'off'}`, w.countdown, 0, 30, v => set({ countdown: v }))}
+  <Toggle label="Show live chat" on={w.showChat} onChange={v => set({ showChat: v })} /></div>;
+const OVERLAY_GROUPS: { title: string; hint: string; items: Widget[] }[] = [
+  { title: 'Scenes', hint: 'Full-screen, 1920 × 1080. Each one gets its own OBS scene. Your social handles appear along the bottom.', items: [
+    { id: 'scene:starting', desc: 'Countdown and live chat while people arrive.', edit: sceneEdit },
+    { id: 'scene:brb', desc: 'For breaks. Uses the scene texts.' },
+    { id: 'scene:ending', desc: 'Thanks the people behind your recent alerts by name.' }] },
+  { title: 'Alerts and events', hint: 'Follows, subs, raids, Super Chats and more. Choose which types show, and for how long, on the Alerts page.', items: [
+    { id: 'alerts', desc: 'One alert at a time. A burst waits its turn, so nobody is skipped.', edit: (w, set) => <><Toggle label="Play the alert sound in OBS" hint="Leave off if OBS already captures your desktop audio, or viewers hear it twice" on={w.sound} onChange={v => set({ sound: v })} /><button className="btn-ghost mt-1 text-xs" onClick={() => api('/api/test-alert', { method: 'POST', body: { type: 'follow' } })}>Send a test alert</button></> },
+    { id: 'feed', desc: 'The last 6 events, newest first.' },
+    { id: 'supporters', desc: 'Latest follower, subscriber or member, and tip.' },
+    { id: 'goal', desc: 'Counts up as people follow or sub, and keeps its progress when Duostra restarts.', edit: (w, set) => <><div className="grid gap-3 sm:grid-cols-2">
+      <label className="text-xs text-ink-300">Counts<select className="input mt-1" value={w.type} onChange={e => set({ type: e.target.value })}><option value="follow">Follows</option><option value="sub">Subs and members</option><option value="superchat">Super Chats and cheers</option><option value="raid">Raids</option></select></label>
+      {txt('Title', w.title, v => set({ title: v }), 40)}{num('Starting number', w.start, 0, v => set({ start: v }))}{num('Target', w.target, 1, v => set({ target: v }))}</div>
+      <button className="btn-ghost mt-3 text-xs" onClick={resetGoal}>Reset progress</button></> }] },
+  { title: 'Chat', hint: 'Twitch and YouTube chat together. Font, names and message time are in Settings → OBS.', items: [
+    { id: 'chat', desc: 'Your live chat in a box.' },
+    { id: 'featured', desc: "Only the message you pick with 'Show on overlay' in chat." }] },
+  { title: 'Camera and branding', hint: 'Frames and names around you.', items: [
+    { id: 'webcam', desc: 'Put it above your camera in OBS and match its size.', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-2">
+      {txt('Name tag (empty for none)', w.name, v => set({ name: v }), 30)}{range(`Corners: ${w.radius}px`, w.radius, 0, 80, v => set({ radius: v }))}{range(`Border: ${w.thickness}px`, w.thickness, 0, 24, v => set({ thickness: v }))}
+      <Toggle label="Glow" on={w.glow} onChange={v => set({ glow: v })} /></div> },
+    { id: 'lowerthird', desc: 'Name and tagline bar.', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-2">{txt('Name', w.title, v => set({ title: v }))}{txt('Tagline', w.subtitle, v => set({ subtitle: v }))}</div> },
+    { id: 'socials', desc: 'Rotates through your handles.', edit: (w, set) => <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+      <label className="text-xs text-ink-300">One per line<textarea className="input mt-1 h-20" maxLength={500} value={w.items} onChange={e => set({ items: e.target.value })} placeholder={'twitch.tv/yourname\nyoutube.com/@yourname'} /></label>
+      {range(`Each for ${w.seconds}s`, w.seconds, 2, 30, v => set({ seconds: v }))}</div> }] },
+  { title: 'Stream info', hint: 'Live numbers from Twitch and YouTube.', items: [
+    { id: 'viewers', desc: 'Viewers on each platform.' },
+    { id: 'uptime', desc: 'Time since you went live.' }] }
+];
+const WIDGET_KEY: Record<string, string> = { alerts: 'alerts', goal: 'goal', webcam: 'webcam', lowerthird: 'lowerthird', socials: 'socials', scene: 'scenes' };
+
+/** The real overlay page in a frame, scaled to fit, showing sample activity. Runs only while on screen. */
+function Preview({ src, w, h, title }: { src: string; w: number; h: number; title: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState([0, 0]);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => { const o = new ResizeObserver(([e]) => setBox([e.contentRect.width, e.contentRect.height])); const v = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { rootMargin: '150px' }); o.observe(ref.current!); v.observe(ref.current!); return () => { o.disconnect(); v.disconnect(); }; }, []);
+  const k = Math.min(box[0] / w, box[1] / h, 1);
+  return (
+    <div ref={ref} className={`stage relative overflow-hidden rounded-t-2xl ${w === 1920 ? 'aspect-video' : 'h-52'}`}>
+      {seen && k > 0 && <iframe src={src} title={`${title} preview`} tabIndex={-1} className="pointer-events-none absolute border-0" style={{ width: w, height: h, left: (box[0] - w * k) / 2, top: (box[1] - h * k) / 2, transform: `scale(${k})`, transformOrigin: '0 0', colorScheme: 'normal' }} />}
+    </div>
+  );
+}
 
 export function OverlaysPage() {
   const overlayUrl = useStore(s => s.overlayUrl);
-  const widgets = useStore(s => (s.settings as any).widgets || {});
+  const settings = useStore(s => s.settings);
+  const obs = useStore(s => s.obs.connected);
   const [open, setOpen] = useState<string | null>(null);
-  const url = (w: Widget) => `${overlayUrl}&w=${w.id}${w.s ? `&s=${w.s}` : ''}`;
+  const [busy, setBusy] = useState('');
+  const url = (id: string) => { const [w, s] = id.split(':'); return `${overlayUrl}&w=${w}${s ? `&s=${s}` : ''}`; };
+  const add = async (id: string) => {
+    setBusy(id);
+    try { const r = await api('/api/obs/add-overlay', { method: 'POST', body: { id } }); toast(r.updated ? `Already in "${r.scene}", link refreshed` : `Added to "${r.scene}" in OBS`, 'ok'); } catch (e: any) { toast(e.message, 'err'); }
+    setBusy('');
+  };
   return (
-    <div className="space-y-6">
-      <Card title="How to add an overlay">
-        <p className="text-sm text-ink-300">Copy a link, then in OBS: <b>Sources → + → Browser</b>, paste it as the URL and use the suggested size. Duostra must be running. Each link is read-only and contains no account tokens. Changes here show in OBS straight away.</p>
-      </Card>
+    <div className="mx-auto max-w-[1500px] space-y-8 p-5">
+      <section aria-labelledby="ov-theme">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div><h2 id="ov-theme" className="text-xl font-bold tracking-tight">Pick a look</h2><p className="text-sm text-ink-300">Every overlay follows it, including the ones already in OBS.</p></div>
+          {settings.overlay.theme !== 'minimal' && <div className="w-56">{range(`Background strength: ${Math.round(settings.overlay.boxOpacity * 100)}%`, settings.overlay.boxOpacity, 0, 0.95, v => saveSettings({ overlay: { boxOpacity: v } }), 0.05)}</div>}
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" role="radiogroup" aria-labelledby="ov-theme">
+          {THEMES.map(t => { const on = settings.overlay.theme === t.v; return (
+            <button key={t.v} role="radio" aria-checked={on} onClick={() => saveSettings({ overlay: { theme: t.v } })} className={`overflow-hidden rounded-2xl border text-left transition focus-visible:outline-2 focus-visible:outline-violet-300 ${on ? 'border-violet-400 bg-violet-500/15' : 'border-white/[0.08] bg-ink-850 hover:border-white/25'}`}>
+              <div className="[&>.stage]:h-36"><Preview src={`${overlayUrl}&w=chat&demo=1&clean&theme=${t.v}`} w={440} h={300} title={t.label} /></div>
+              <div className="px-3.5 py-2.5"><div className="flex items-center gap-2 text-sm font-semibold">{t.label}{on && <Icon name="check" className="w-3.5 h-3.5 text-violet-300" />}</div><div className="text-xs text-ink-300">{t.desc}</div></div>
+            </button>); })}
+        </div>
+      </section>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.08] bg-ink-850 px-4 py-3 text-sm">
+        <StatusDot state={obs ? 'connected' : undefined} />
+        {obs ? <span><b>OBS is connected.</b> <span className="text-ink-300">Add to OBS puts an overlay in the scene that is live now, sized and placed. Move it wherever you like.</span></span>
+          : <><span className="flex-1"><b>Connect OBS to add overlays with one click.</b> <span className="text-ink-300">Or copy a link and paste it into a Browser source at the size shown.</span></span><a className="btn-primary text-xs" href="#/obs">Connect OBS</a></>}
+      </div>
       {OVERLAY_GROUPS.map(g => (
         <section key={g.title}>
-          <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-ink-300">{g.title}</h2>
-          <p className="mb-3 text-xs text-ink-500">{g.hint}</p>
-          <div className="grid gap-3 lg:grid-cols-2">
-            {g.items.map(w => { const k = w.id + (w.s || ''); const wk = WIDGET_KEY[w.id]; return (
-              <div key={k} className="panel p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div><div className="font-semibold">{w.name}</div><div className="text-xs text-ink-300">{w.desc}</div><div className="mt-1 text-[11px] text-ink-500">Size: {w.size}</div></div>
-                  <div className="flex shrink-0 gap-2">
-                    <a className="btn-ghost text-xs" href={url(w)} target="_blank" rel="noopener noreferrer" title="Preview in a browser"><Icon name="external" />Preview</a>
-                    <button className="btn-primary text-xs" onClick={() => copy(url(w))}><Icon name="copy" />Copy link</button>
+          <h2 className="text-lg font-bold tracking-tight">{g.title}</h2>
+          <p className="mb-3 text-sm text-ink-300">{g.hint}</p>
+          <div className={`grid items-start gap-4 md:grid-cols-2 ${g.title === 'Scenes' ? 'lg:grid-cols-3' : '2xl:grid-cols-3'}`}>
+            {g.items.map(w => { const o = OVERLAYS[w.id], wk = WIDGET_KEY[w.id.split(':')[0]]; return (
+              <article key={w.id} className="panel">
+                <Preview src={`${url(w.id)}&demo=1`} w={o.w} h={o.h} title={o.name} />
+                <div className="p-4">
+                  <div className="flex items-baseline justify-between gap-3"><h3 className="font-semibold">{o.name}</h3><span className="shrink-0 text-xs tabular-nums text-ink-300">{o.w} × {o.h}</span></div>
+                  <p className="mt-0.5 text-sm text-ink-300">{w.desc}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {obs && <button className="btn-primary text-xs" disabled={busy === w.id} onClick={() => add(w.id)}>{busy === w.id ? 'Adding…' : 'Add to OBS'}</button>}
+                    <button className={`${obs ? 'btn-ghost' : 'btn-primary'} text-xs`} onClick={() => copy(url(w.id))}><Icon name="copy" />Copy link</button>
+                    {w.edit && <button className="btn-ghost text-xs" aria-expanded={open === w.id} onClick={() => setOpen(open === w.id ? null : w.id)}>{open === w.id ? 'Close' : 'Customize'}</button>}
                   </div>
+                  {w.edit && open === w.id && <div className="mt-4 border-t border-white/[0.08] pt-3">{w.edit(settings.widgets[wk], p => saveSettings({ widgets: { [wk]: p } }))}</div>}
                 </div>
-                {w.edit && <button className="mt-3 text-xs text-violet-300 hover:text-violet-200" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)}>{open === k ? 'Hide options' : 'Options'}</button>}
-                {w.edit && open === k && <div className="mt-3">{w.edit(widgets[wk] || {}, p => saveSettings({ widgets: { [wk]: p } }))}</div>}
-              </div>); })}
+              </article>); })}
           </div>
         </section>
       ))}

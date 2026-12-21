@@ -1,4 +1,6 @@
 // Central state: one set of platform connections shared by desktop app, OBS dock and overlay clients.
+import fs from 'node:fs';
+import path from 'node:path';
 import { insertSorted, classify } from './util.js';
 
 const PUBLIC_USER = u => ({ name: u.name, color: u.color, badges: u.badges, isMod: u.isMod, isOwner: u.isOwner, isBroadcaster: u.isBroadcaster, isSub: u.isSub, isMember: u.isMember, isVip: u.isVip, isVerified: u.isVerified });
@@ -18,7 +20,9 @@ export class Hub {
     this.recent = [];             // receive timestamps for messages/minute
     this.minutes = new Map();     // minute -> {twitch, youtube} for last 3h
     this.sessionStart = Date.now();
-    this.goalCounts = {}; // real events this session, by type, for the goal widget
+    this.trend = [];              // one {m, twitch, youtube} viewer sample per minute while live, last 3h
+    this.goalsFile = path.join(store.dir, 'goals.json');
+    this.goalCounts = readCounts(this.goalsFile); // real events since the last goal reset, by type; survives restarts
     this.timer = setInterval(() => this.broadcast('stats', this.statsSnapshot()), 5000);
     this.timer.unref?.();
   }
@@ -49,8 +53,15 @@ export class Hub {
     ev.ts ||= Date.now();
     this.events.unshift(ev);
     if (this.events.length > 200) this.events.pop();
-    if (!ev.simulated) this.goalCounts[ev.type] = (this.goalCounts[ev.type] || 0) + 1; // test alerts never count toward goals
+    if (!ev.simulated) this.#setGoals({ ...this.goalCounts, [ev.type]: (this.goalCounts[ev.type] || 0) + 1 }); // test alerts never count toward goals
     this.broadcast('event', ev);
+  }
+
+  resetGoals() { this.#setGoals({}); }
+  #setGoals(counts) {
+    this.goalCounts = counts;
+    try { fs.writeFileSync(this.goalsFile, JSON.stringify(counts)); } catch (e) { this.log('warn', 'goals', `Could not save goal progress: ${e.message}`); }
+    this.broadcast('goals', counts);
   }
 
   deleteMessage(platform, id) {
@@ -84,11 +95,17 @@ export class Hub {
     for (const r of this.recent) mpm[r.p]++;
     const tv = this.stats.twitch.live ? this.stats.twitch.viewers || 0 : 0;
     const yv = this.stats.youtube.live ? this.stats.youtube.viewers || 0 : 0;
+    if (this.stats.twitch.live || this.stats.youtube.live) {
+      const m = Math.floor(now / 60000) * 60000, s = { m, twitch: this.stats.twitch.live ? this.stats.twitch.viewers || 0 : 0, youtube: this.stats.youtube.live ? this.stats.youtube.viewers || 0 : 0 };
+      if (this.trend.at(-1)?.m === m) this.trend[this.trend.length - 1] = s; else this.trend.push(s);
+      if (this.trend.length > 180) this.trend.shift();
+    }
     const starts = [this.stats.twitch, this.stats.youtube].filter(s => s.live && s.startedAt).map(s => Date.parse(s.startedAt));
     return {
       twitch: this.stats.twitch, youtube: this.stats.youtube,
       combinedViewers: tv + yv, counts: this.counts, total: this.counts.twitch + this.counts.youtube,
       mpm, streamStart: starts.length ? Math.min(...starts) : null, sessionStart: this.sessionStart,
+      trend: this.trend,
       minutes: [...this.minutes].slice(-60).map(([m, v]) => ({ m: m * 60000, ...v }))
     };
   }
@@ -116,18 +133,25 @@ export class Hub {
       if (c.scope === 'overlay') {
         if (type === 'chat') this.#send(c, type, this.#publicMsg(data));
         else if (type === 'event') this.#send(c, type, this.#publicEvent(data));
-        else if (type === 'delete' || type === 'clearUser' || type === 'feature' || type === 'overlay') this.#send(c, type, data);
+        else if (type === 'delete' || type === 'clearUser' || type === 'feature' || type === 'overlay' || type === 'goals') this.#send(c, type, data);
         else if (type === 'stats') this.#send(c, type, this.#publicStats(data));
       } else this.#send(c, type, data);
     }
   }
 
   /** Overlay settings plus per-widget options, as sent to overlay clients. */
-  overlayConfig() { return { ...this.store.settings.overlay, widgets: this.store.settings.widgets }; }
+  overlayConfig() {
+    const { enabled, duration, sound, volume } = this.store.settings.alerts;
+    return { ...this.store.settings.overlay, widgets: this.store.settings.widgets, alerts: { enabled, duration, sound, volume } };
+  }
   #publicStats(d) { return { combinedViewers: d.combinedViewers, streamStart: d.streamStart, twitch: { viewers: d.twitch.viewers, live: d.twitch.live }, youtube: { viewers: d.youtube.viewers, live: d.youtube.live } }; }
 
   // Overlay gets only public fields: no user ids, no internal flags.
   #publicMsg(m) { return { id: m.id, platform: m.platform, ts: m.ts, user: PUBLIC_USER(m.user), parts: m.parts, paid: m.paid, deleted: m.deleted }; }
   #publicEvent(e) { return { id: e.id, platform: e.platform, type: e.type, user: e.user, details: e.details, ts: e.ts, simulated: !!e.simulated }; }
   #send(c, type, data) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ type, data })); }
+}
+
+function readCounts(f) {
+  try { return Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(f, 'utf8'))).filter(([, n]) => Number.isInteger(n) && n > 0)); } catch { return {}; }
 }

@@ -66,6 +66,37 @@ export class Obs {
     } catch { /* closed handler deals with it */ }
   }
 
+  /** Create (or refresh) one Duostra overlay as an OBS browser source. Full-screen overlays get their own scene. */
+  async addOverlay({ name, w, h, x = 0, y = 0, scene }, url) {
+    if (!this.state.connected) throw new Error('OBS not connected');
+    const inputName = `Duostra ${name}`;
+    const { sceneItems, inputs, sceneName } = await this.#overlayTarget(scene ? inputName + ' scene' : null);
+    const inputSettings = { url, width: w, height: h, reroute_audio: true };
+    if (inputs.some(i => i.inputName === inputName)) {
+      await this.obs.call('SetInputSettings', { inputName, inputSettings });
+      if (sceneItems.some(i => i.sourceName === inputName)) return { scene: sceneName, updated: true }; // keep the user's placement
+      const { sceneItemId } = await this.obs.call('CreateSceneItem', { sceneName, sourceName: inputName });
+      await this.#place(sceneName, sceneItemId, w, h, x, y);
+      return { scene: sceneName, updated: false };
+    }
+    const { sceneItemId } = await this.obs.call('CreateInput', { sceneName, inputName, inputKind: 'browser_source', inputSettings });
+    await this.#place(sceneName, sceneItemId, w, h, x, y);
+    return { scene: sceneName, updated: false };
+  }
+  async #overlayTarget(ownScene) {
+    const sceneName = ownScene || (await this.obs.call('GetCurrentProgramScene')).currentProgramSceneName;
+    const { scenes } = await this.obs.call('GetSceneList');
+    if (ownScene && !scenes.some(s => s.sceneName === ownScene)) await this.obs.call('CreateScene', { sceneName });
+    const [{ sceneItems }, { inputs }] = await Promise.all([this.obs.call('GetSceneItemList', { sceneName }), this.obs.call('GetInputList')]);
+    return { sceneItems, inputs, sceneName };
+  }
+  // x/y are 0..1 of the free canvas space. Sizes are for 1080p, so scale with the canvas.
+  async #place(sceneName, sceneItemId, w, h, x, y) {
+    const { baseWidth, baseHeight } = await this.obs.call('GetVideoSettings');
+    const k = Math.min(baseWidth / 1920, baseHeight / 1080);
+    await this.obs.call('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: { scaleX: k, scaleY: k, positionX: (baseWidth - w * k) * x, positionY: (baseHeight - h * k) * y } });
+  }
+
   async call(action, arg) {
     if (!this.state.connected) throw new Error('OBS not connected');
     switch (action) {

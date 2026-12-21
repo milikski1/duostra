@@ -13,6 +13,7 @@ import { Twitch } from './platforms/twitch.js';
 import { YouTube } from './platforms/youtube.js';
 import { Obs } from './obs.js';
 import { rand } from './util.js';
+import OVERLAYS from './overlays.json' with { type: 'json' };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -56,7 +57,7 @@ export async function startServer({ dataDir, secretBox = null, port = Number(pro
   });
 
   app.register(fastifyStatic, { root: webDir, index: ['index.html'] });
-  app.addHook('onSend', async (req, reply, payload) => { if (String(reply.getHeader('content-type')).startsWith('text/html')) reply.header('Content-Security-Policy', CSP); return payload; });
+  app.addHook('onSend', async (req, reply, payload) => { if (String(reply.getHeader('content-type')).startsWith('text/html')) reply.header('Content-Security-Policy', req.url.startsWith('/overlay.html') ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'") : CSP); return payload; }); // the Overlays page frames live previews
 
   // ---- pairing ----
   app.get('/pair', async (req, reply) => {
@@ -179,6 +180,15 @@ export async function startServer({ dataDir, secretBox = null, port = Number(pro
     if (action === 'stopStream' && confirm !== true) return reply.code(400).send({ error: 'Stopping the stream requires confirmation' });
     try { await obs.call(action, scene); return { ok: true }; } catch (e) { return reply.code(400).send({ error: e.message }); }
   });
+
+  app.post('/api/obs/add-overlay', async (req, reply) => {
+    const id = String(req.body?.id || '');
+    if (!Object.hasOwn(OVERLAYS, id)) return reply.code(400).send({ error: 'Unknown overlay' });
+    const [w, s] = id.split(':');
+    try { return await obs.addOverlay(OVERLAYS[id], `${base}/overlay.html?key=${auth.overlayKey}&w=${w}${s ? `&s=${s}` : ''}`); }
+    catch (e) { return reply.code(400).send({ error: e.message }); }
+  });
+  app.post('/api/goals/reset', async () => { hub.resetGoals(); return { ok: true }; });
 
   // ---- history ----
   const needHistory = reply => { if (!hub.history) { reply.code(503).send({ error: 'SQLite unavailable' }); return false; } return true; };
