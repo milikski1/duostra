@@ -1,0 +1,24 @@
+[package]
+name = "duostra-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+js-sys = "0.3"
+leptos = { version = "0.8", features = ["csr"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+    "AudioContext", "AudioDestinationNode", "AudioNode", "AudioParam", "Clipboard", "CloseEvent", "CssStyleDeclaration", "DomRect", "DomRectReadOnly",
+    "Element", "GainNode", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "IntersectionObserver", "IntersectionObserverEntry",
+    "IntersectionObserverInit", "KeyboardEvent", "Location", "MessageEvent", "Navigator", "Notification", "NotificationOptions",
+    "NotificationPermission", "OscillatorNode", "OscillatorType", "ResizeObserver", "ResizeObserverEntry", "ScrollBehavior", "ScrollToOptions",
+    "Storage", "UrlSearchParams", "WebSocket", "Window", "Crypto",
+]

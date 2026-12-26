@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["crates/desktop", "crates/server", "crates/web", "crates/xtask"]
+
+[workspace.package]
+version = "1.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"
+
+# The UI ships inside the program: smaller matters more than faster.
+[profile.wasm]
+inherits = "release"
+strip = false # wasm-bindgen reads the feature section, then removes the rest
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

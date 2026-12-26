@@ -4,21 +4,21 @@ Unified **Twitch + YouTube** live dashboard for Windows: combined chat, sending 
 
 ## Quick start (Windows)
 
-1. Install **Node.js 22+** from https://nodejs.org (LTS).
+1. Install **Rust** from https://rustup.rs (it also asks for the Visual Studio C++ Build Tools). The right toolchain and WebAssembly target install themselves on the first build.
 2. In this folder:
    ```powershell
-   npm install
-   npm run app
+   cargo xtask web
+   cargo run -p duostra-desktop
    ```
-   The desktop app opens. (No desktop app? `npm start` runs the backend alone and prints a one-time pairing link to open in a browser.)
+   The desktop app opens. (No desktop app? `cargo run -p duostra-server` runs the backend alone and prints a one-time pairing link to open in a browser.)
 3. On the welcome screen, open **Developer app credentials** and follow the on-screen steps (also below), then click **Connect Twitch** / **Connect YouTube**.
 
 ### Build an installer
+Needs NSIS 3 (`winget install NSIS.NSIS`).
 ```powershell
-npm run dist
+cargo xtask dist
 ```
-Writes `release\Duostra Setup 1.0.0.exe`.
-
+Writes `release\Duostra-Setup.exe` and `release\latest.yml`. Upload both to every GitHub release: installed copies read `latest.yml` to update themselves. The version comes from `Cargo.toml`.
 ## One-time developer credentials
 
 Twitch and Google both require you to register your own app (free). Paste the values in **Settings → Accounts** (encrypted with Windows DPAPI) or put them in `.env` (see `.env.example`).
@@ -67,7 +67,6 @@ Twitch and Google both require you to register your own app (free). Paste the va
   - Twitch has no follower list for other channels.
 - **Combined viewers** is the sum of the counts each platform reports. It does not count unique viewers.
 - **Multiple RTMP Outputs plugin:** it has no API. Duostra shows whatever outputs OBS's `GetOutputList` exposes and never changes your output configuration.
-- **Tauri was not used.** It needs a Rust toolchain, which this PC doesn't have. Electron runs the same Node backend in-process with DPAPI-encrypted secrets.
 
 ## Security
 - The server listens on `127.0.0.1` only. It checks the Host header (blocks DNS rebinding) and the Origin header (blocks CSRF).
@@ -78,7 +77,7 @@ Twitch and Google both require you to register your own app (free). Paste the va
 
 ## Tests
 ```powershell
-npm test
+cargo test -p duostra-server -p duostra-desktop
 ```
 Covered: message ordering, rate limiting, token refresh (single-flight), refresh failure, sending (length, drops, 429), EventSub parsing, YouTube Super Chat, deletion and quota handling, pairing, Host/Origin guards, ban and stop-stream confirmations, overlay data isolation, history and CSV.
 
@@ -92,10 +91,17 @@ Covered: message ordering, rate limiting, token refresh (single-flight), refresh
 
 ## Project layout
 ```
-server/   index.js (HTTP + WS + security), hub.js (shared state), platforms/twitch.js, platforms/youtube.js,
-          obs.js, history.js (SQLite), store.js (settings + encrypted secrets), localauth.js, cli.js
-web/src/  App.tsx (shell, dock, pop-out, alerts), Chat.tsx, pages.tsx, overlay.tsx, api.ts, ui.tsx, sound.ts
-electron/ main.js (window, tray, pop-out, hotkeys, DPAPI)
-test/     node:test suites
+crates/server/   lib.rs (HTTP + WS + security), hub.rs (shared state), platforms/twitch.rs, platforms/youtube.rs,
+                 obs.rs, history.rs (SQLite), store.rs (settings + encrypted secrets), secretbox.rs (DPAPI), localauth.rs, main.rs (CLI)
+crates/web/      the UI, Rust compiled to WebAssembly with Leptos: app.rs (shell, dock, pop-out, alerts), chat.rs, pages.rs, overlay.rs, api.rs, ui.rs, sound.rs
+crates/desktop/  main.rs (window, tray, pop-out, hotkeys), updater.rs
+crates/xtask/    the build steps
+installer/       the setup wizard
 ```
-To add a new platform (Kick, TikTok, …), create a module in `server/platforms/` that implements `start/stop/send/moderate/capabilities/userInfo` and calls `hub.addMessage` and `hub.addEvent`.
+To add a new platform (Kick, TikTok, …), create a module in `crates/server/src/platforms/` with the same methods as `twitch.rs` and call `hub.add_message` and `hub.add_event`.
+
+`crates/web/static/assets/main.css` is generated. Only when you use new Tailwind classes, regenerate it (needs Node.js):
+```powershell
+npm install --no-save tailwindcss@4 @tailwindcss/cli@4
+npx @tailwindcss/cli -i crates/web/app.css -o crates/web/static/assets/main.css --minify
+```
