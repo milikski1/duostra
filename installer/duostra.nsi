@@ -87,15 +87,35 @@ Section
     StrCpy $DesktopIcon 1
   ${EndIf}
 
-  ; 1.0.x: its own uninstaller removes the Electron files. It keeps the user's data in %APPDATA%\Duostra.
+  ; 1.0.x: remove the Electron files here, by name. Its own uninstaller can't run in place: it fails to move
+  ; itself and puts everything back. The user's data is in %APPDATA%\Duostra and stays.
   ReadRegStr $R2 HKCU "Software\${ID}" "InstallLocation"
   ${If} $R2 != ""
   ${AndIf} ${FileExists} "$R2\resources\app.asar"
     DetailPrint "Removing the previous version"
-    ExecWait '"$R2\Uninstall Duostra.exe" /currentuser /S --updated _?=$R2'
+    RMDir /r "$R2\locales"
+    Delete "$R2\chrome_*_percent.pak"
+    Delete "$R2\d3dcompiler_47.dll"
+    Delete "$R2\dxcompiler.dll"
+    Delete "$R2\dxil.dll"
+    Delete "$R2\electron_wer.dll"
+    Delete "$R2\ffmpeg.dll"
+    Delete "$R2\icudtl.dat"
+    Delete "$R2\libEGL.dll"
+    Delete "$R2\libGLESv2.dll"
+    Delete "$R2\LICENSE.electron.txt"
+    Delete "$R2\LICENSES.chromium.html"
+    Delete "$R2\resources.pak"
+    Delete "$R2\snapshot_blob.bin"
+    Delete "$R2\v8_context_snapshot.bin"
+    Delete "$R2\vk_swiftshader.dll"
+    Delete "$R2\vk_swiftshader_icd.json"
+    Delete "$R2\vulkan-1.dll"
+    Delete "$R2\Duostra.exe"
     Delete "$R2\Uninstall Duostra.exe"
+    RMDir /r "$R2\resources" ; last: app.asar marks an unfinished removal
+    RMDir "$R2"
   ${EndIf}
-
   SetOutPath $INSTDIR
   ClearErrors
   File "/oname=Duostra.exe" "..\target\release\Duostra.exe"
